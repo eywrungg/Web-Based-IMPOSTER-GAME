@@ -1,3 +1,5 @@
+import type { IconName } from './icons';
+
 export interface Player {
   id: string;
   name: string;
@@ -12,7 +14,7 @@ export interface WordPack {
   id: string;
   name: string;
   description: string;
-  emoji: string;
+  icon: IconName;
   words?: string[];
 }
 

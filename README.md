@@ -1,0 +1,55 @@
+# Imposter
+
+A minimalist pass-the-phone party game inspired by the TikTok imposter word format.
+
+Most players receive the same secret word. Imposters receive only a hint. Everyone gives clues, debates, votes, and tries to catch the person who is faking it.
+
+## Features
+
+- Local pass-and-play flow for one shared phone.
+- Private role reveal for each player.
+- AI-generated words and imposter hints through Gemini when configured.
+- Fallback word sets when no API key is present.
+- Recent round memory in browser storage to reduce duplicate words and hints.
+- Three playable table styles, custom topics, timed discussion, voting, and final reveal.
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Add your Gemini key to `.env` if you want AI-generated custom topics:
+
+```bash
+VITE_GEMINI_API_KEY=your_key_here
+```
+
+## Scripts
+
+```bash
+npm run dev
+npm run lint
+npm run build
+npm run preview
+```
+
+## Security Notes
+
+- `.env` and `.env.*` are ignored so local API keys are not committed.
+- Any `VITE_` variable is bundled into browser code. Restrict Gemini keys by HTTP referrer in Google AI Studio before deploying.
+- The app stores only non-sensitive round history in `localStorage`; do not store private data there.
+- Static security headers are included in `public/_headers` and `public/.htaccess` for hosts that support them.
+- `index.html` includes a conservative CSP meta fallback for static hosting.
+
+## Deployment
+
+Build the app and deploy the `dist` folder:
+
+```bash
+npm run build
+```
+
+For Vercel, Netlify, or similar hosts, add `VITE_GEMINI_API_KEY` as a project environment variable if you want AI generation in production.
