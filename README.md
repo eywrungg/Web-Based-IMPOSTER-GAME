@@ -53,3 +53,22 @@ npm run build
 ```
 
 For Vercel, Netlify, or similar hosts, add `VITE_GEMINI_API_KEY` as a project environment variable if you want AI generation in production.
+
+## Technology and architecture
+
+React 19, TypeScript, Vite 7 and Tailwind CSS 4 power the browser interface.
+
+| Module | Purpose |
+| --- | --- |
+| `src/App.tsx` | Game state and screen transitions |
+| `src/RoleAssignment.tsx` | Private player role reveals |
+| `src/GameTimer.tsx` | Discussion timer |
+| `src/VotingPhase.tsx` | Voting and elimination |
+| `src/geminiService.ts` | Word generation, validation and recent-round history |
+| `src/ui.tsx`, `src/icons.tsx` | Shared interface components |
+
+### How a round works
+
+Configure the players, select a word pack, pass the device for private role reveals, discuss clues, then vote. The application tracks recent words and hints locally to reduce repetition.
+
+For public deployments, prefer routing Gemini requests through a server-side proxy rather than distributing an API key in the browser. A Vite environment variable is not a private secret. The configured Gemini model may need updating as models are retired.
