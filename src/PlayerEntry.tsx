@@ -178,7 +178,7 @@ function PlayerEntry({ config, onContinue, onBack }: PlayerEntryProps) {
                       )}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,rgba(251,191,36,0.92),rgba(249,115,22,0.88))] font-display text-lg text-stone-950">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-300 font-display text-lg text-stone-950">
                           {index + 1}
                         </div>
 
@@ -255,7 +255,7 @@ function PlayerEntry({ config, onContinue, onBack }: PlayerEntryProps) {
               className={cn(
                 "w-full py-4 text-base transition-all duration-500",
                 isReady
-                  ? "animate-pulse bg-gradient-to-r from-amber-400 to-orange-400 text-black shadow-lg shadow-amber-400/25 hover:shadow-amber-400/40"
+                  ? "bg-amber-300 text-black shadow-lg shadow-amber-400/25 hover:shadow-amber-400/40"
                   : "bg-white/10 hover:bg-white/20"
               )}
             >
