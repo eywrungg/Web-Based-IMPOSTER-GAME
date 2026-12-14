@@ -99,10 +99,10 @@ function GameTimer({ players, discussionTime, onTimerEnd }: GameTimerProps) {
                 className={cn(
                   'h-full rounded-full transition-all duration-1000',
                   isCritical
-                    ? 'bg-linear-to-r from-red-600 to-red-300'
+                    ? 'bg-red-400'
                     : isUrgent
-                      ? 'bg-linear-to-r from-orange-500 to-amber-300'
-                      : 'bg-linear-to-r from-amber-300 to-orange-400',
+                      ? 'bg-orange-400'
+                      : 'bg-amber-300',
                 )}
                 style={{ width: `${progress}%` }}
               />
