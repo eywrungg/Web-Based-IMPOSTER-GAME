@@ -19,9 +19,11 @@ type ValidationIssue = 'word-empty' | 'topic-echo' | 'hint-leaks-word' | 'duplic
 
 function normalizeText(value: string) {
   return value
+    .normalize('NFKD')
     .toLowerCase()
+    .replace(/\p{M}/gu, '')
     .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
@@ -400,7 +402,7 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     ],
   },
   {
-    keywords: ['campus', 'school', 'college'],
+    keywords: ['campus', 'school', 'college', 'school life', 'campus life', 'student life'],
     words: [
       {
         word: 'Group Project',
@@ -420,7 +422,7 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     ],
   },
   {
-    keywords: ['kdrama', 'k drama', 'korean drama'],
+    keywords: ['kdrama', 'k drama', 'korean drama', 'k dramas', 'korean dramas'],
     words: [
       {
         word: 'Crash Landing on You',
@@ -530,7 +532,7 @@ export async function generateCustomWordPack(topic: string): Promise<WordData> {
     icon: 'spark',
   };
 
-  // Known topics stay fast and free, even without a network connection.
+  // Known topics stay fast and free; other topics use general online lookup.
   try { return generateCustomFallback(topic); } catch { /* try the server-side AI for unfamiliar topics */ }
   if (typeof window !== 'undefined') return requestAIWord(customPack);
   throw new Error('Custom topic requires an available AI connection.');
