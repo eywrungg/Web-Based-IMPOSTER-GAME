@@ -77,3 +77,8 @@ For public deployments, prefer routing Gemini requests through a server-side pro
 ### Free custom topic generation
 
 Common topics use a curated offline library. Unlisted topics use the `/api/generate-word` server endpoint, with an optional server-only `GROQ_API_KEY` and a keyless semantic search fallback. Word association data is provided by the [Datamuse API](https://www.datamuse.com/api/) and titles by [Wikipedia](https://en.wikipedia.org/) (MediaWiki Action API). No paid AI provider is required. Datamuse has announced that an API key will be required starting February 1, 2027; Wikipedia search remains available independently, subject to its usage policies. Arbitrary or misspelled topics may have no reliable matches.
+
+### On-device AI (optional)
+Enable **On-device AI** in custom topics to run the pretrained SmolLM2-135M-Instruct model locally through Transformers.js 3.8.1. The initial int8 model download is about 136 MB plus tokenizer/runtime files, so use Wi-Fi. No inference API account is required. The browser caches model files when storage permits. The generator runs in a worker, checks output, and falls back to curated or public word sources if needed. This is an integration of an existing open model, not a newly trained LLM. Performance and quality vary by device and topic.
+
+Model: https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX . Runtime: https://huggingface.co/docs/transformers.js/v3.8.1/index .
