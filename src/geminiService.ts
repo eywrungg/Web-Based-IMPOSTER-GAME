@@ -1,4 +1,5 @@
 import type { WordPack } from './types';
+import { generateLocalWord, type LocalOptions } from './localAI.ts';
 
 const HISTORY_STORAGE_KEY = 'imposter-round-history-v1';
 const HISTORY_LIMIT = 80;
@@ -128,9 +129,9 @@ function validateWordData(pack: WordPack, data: WordData, history = getRoundHist
   return null;
 }
 
-async function requestAIWord(pack: WordPack): Promise<WordData> {
+async function requestAIWord(pack: WordPack,signal?:AbortSignal): Promise<WordData> {
   const recent=getRoundHistory().filter(item=>normalizeText(item.topic)===normalizeText(pack.name)).slice(0,20).map(item=>item.word);
-  const response=await fetch('/api/generate-word',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:pack.name,recent}),signal:AbortSignal.timeout(18000)});
+  const response=await fetch('/api/generate-word',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:pack.name,recent}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(18000)]):AbortSignal.timeout(18000)});
   if(!response.ok) throw new Error('TOPIC_LOOKUP_UNAVAILABLE');
   const data: WordData=await response.json();
   if(validateWordData(pack,data,[]))throw new Error('INVALID_TOPIC_WORD');
@@ -524,7 +525,7 @@ export async function generateWordFromPack(pack: WordPack): Promise<WordData> {
   return generateFallbackWord(pack);
 }
 
-export async function generateCustomWordPack(topic: string): Promise<WordData> {
+export async function generateCustomWordPack(topic: string, options:LocalOptions={}): Promise<WordData> {
   const customPack: WordPack = {
     id: `custom-${compactText(topic) || Date.now()}`,
     name: topic.trim(),
@@ -532,8 +533,16 @@ export async function generateCustomWordPack(topic: string): Promise<WordData> {
     icon: 'spark',
   };
 
-  // Known topics stay fast and free; other topics use general online lookup.
-  try { return generateCustomFallback(topic); } catch { /* try the server-side AI for unfamiliar topics */ }
-  if (typeof window !== 'undefined') return requestAIWord(customPack);
+  options.signal?.throwIfAborted();
+  if(options.preferLocal){
+    try{
+      const recent=getRoundHistory().filter(item=>normalizeText(item.topic)===normalizeText(topic)).slice(0,8).map(item=>item.word);
+      const data=await generateLocalWord(topic,recent,options);
+      if(!validateWordData(customPack,data)){rememberRound(customPack,data);return data;}
+    }catch{options.signal?.throwIfAborted();}
+    options.onProgress?.('Trying another free word source');
+  }
+  try { return generateCustomFallback(topic); } catch { /* use general online lookup */ }
+  if (typeof window !== 'undefined') return requestAIWord(customPack,options.signal);
   throw new Error('Custom topic requires an available AI connection.');
 }
