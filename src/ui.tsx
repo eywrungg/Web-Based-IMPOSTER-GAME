@@ -23,20 +23,20 @@ export function Screen({
 }: ScreenProps) {
   const widthClass =
     width === 'narrow'
-      ? 'max-w-4xl'
+      ? 'max-w-2xl'
       : width === 'wide'
-        ? 'max-w-7xl'
-        : 'max-w-6xl';
+        ? 'max-w-6xl'
+        : 'max-w-4xl';
 
   return (
-    <div className={cn('game-shell relative min-h-screen overflow-hidden bg-ink-950 text-white', className)}>
+    <div className={cn('game-shell relative min-h-screen bg-ink-950 text-white', className)}>
       <div
         className={cn(
-          'relative z-10 flex min-h-screen px-4 py-4 sm:px-6 sm:py-6 lg:px-10',
+          'screen-content relative z-10 flex min-h-screen px-4 py-4 sm:px-6 sm:py-6 lg:px-10',
           align === 'center' ? 'items-center' : 'items-start',
         )}
       >
-        <div className={cn('mx-auto w-full', widthClass, containerClassName)}>{children}</div>
+        <div className={cn('mx-auto w-full min-w-0', widthClass, containerClassName)}>{children}</div>
       </div>
     </div>
   );
@@ -148,7 +148,7 @@ type BackButtonProps = {
 
 export function BackButton({ onClick, label = 'Back' }: BackButtonProps) {
   return (
-    <Button onClick={onClick} tone="secondary" icon="arrow-left" className="px-4 py-2.5">
+    <Button onClick={onClick} tone="ghost" icon="arrow-left" className="px-2 py-2.5">
       {label}
     </Button>
   );
@@ -210,9 +210,7 @@ export function StatCard({
 }: StatCardProps) {
   return (
     <Panel tone="soft" className={cn('p-4', className)}>
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-slate-200">
-        <Icon name={icon} className="h-5 w-5" />
-      </div>
+      <div className="sr-only"><Icon name={icon} /></div>
       <div className={cn('font-display text-3xl leading-none', accent)}>{value}</div>
       <div className="mt-2 text-xs uppercase tracking-[0.18em] text-slate-400">{label}</div>
     </Panel>
@@ -241,7 +239,7 @@ export function Notice({
         ? 'border-emerald-400/30 bg-emerald-500/[0.08] text-emerald-100'
         : tone === 'warning'
           ? 'border-amber-300/30 bg-amber-400/[0.08] text-amber-100'
-          : 'border-sky-400/30 bg-sky-500/[0.08] text-sky-100';
+          : 'border-white/10 bg-white/[0.04] text-slate-200';
 
   return (
     <div className={cn('rounded-2xl border p-4', toneClass, className)}>
