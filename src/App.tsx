@@ -11,6 +11,7 @@ import VotingPhase from './VotingPhase';
 import type { Player, WordPack } from './types';
 import { generateCustomWordPack, generateWordFromPack } from './geminiService';
 import { Icon } from './icons';
+import { applyElimination, getWinner, addRoundScore } from './gameRules';
 import { Button, IconBadge, Panel, Screen, StatCard } from './ui';
 
 type ScreenName =
@@ -36,6 +37,9 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [lastPack, setLastPack] = useState<WordPack | null>(null);
   const [generationError, setGenerationError] = useState('');
+  const [scores,setScores]=useState<Record<string,number>>({});
+  const [completedRounds,setCompletedRounds]=useState(0);
+  const [isManual,setIsManual]=useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [currentScreen]);
 
   const handleEnterGame = () => {
@@ -54,6 +58,7 @@ function App() {
   };
 
   const handlePlayersContinue = (names: string[]) => {
+    if(names.length!==playerNames.length || names.some(n=>!playerNames.includes(n))){setScores({});setCompletedRounds(0);}
     setPlayerNames(names);
     setCurrentScreen('word-pack');
   };
@@ -68,6 +73,7 @@ function App() {
         : await generateWordFromPack(pack);
 
       setLastPack(pack);
+      setIsManual(false);
       setWordData({
         word: data.word,
         description: data.description,
@@ -90,34 +96,34 @@ function App() {
 
   const handleTimerEnd = useCallback(() => { setCurrentScreen('voting'); }, []);
 
+  const finishRound = (finalPlayers: Player[]) => {
+    const winner=getWinner(finalPlayers);
+    setPlayers(finalPlayers);
+    if(winner){setScores(old=>addRoundScore(old,finalPlayers,winner));setCompletedRounds(n=>n+1);}
+    setCurrentScreen('game-over');
+  };
+
   const handleVotingComplete = (votedOutPlayer: Player | null) => {
-    if (!votedOutPlayer) {
-      setCurrentScreen('game-timer');
-      return;
-    }
-
-    const updatedPlayers = players.map((player) =>
-      player.id === votedOutPlayer.id ? { ...player, isAlive: false } : player,
-    );
-    setPlayers(updatedPlayers);
-
-    const aliveImposters = updatedPlayers.filter((player) => player.role === 'imposter' && player.isAlive);
-    const aliveCrewmates = updatedPlayers.filter((player) => player.role === 'crewmate' && player.isAlive);
-
-    if (aliveImposters.length === 0 || aliveImposters.length >= aliveCrewmates.length) {
-      setCurrentScreen('game-over');
-      return;
-    }
-
+    const updated=applyElimination(players,votedOutPlayer);
+    if(getWinner(updated)){finishRound(updated);return;}
+    setPlayers(updated);
     setCurrentScreen('game-timer');
   };
 
-  const handleEndGame = () => {
-    setCurrentScreen('game-over');
+  const handleEndGame = () => finishRound(players);
+  const handleManual = (word: string, hint: string) => {
+    setLastPack(null);
+    setIsManual(true);
+    setWordData({word,hint,description:''});
+    setGenerationError('');
+    setCurrentScreen('role-assignment');
   };
 
   const resetGame = () => {
     setPlayers([]);
+    setScores({});
+    setCompletedRounds(0);
+    setIsManual(false);
     setPlayerNames([]);
     setWordData(null);
     setGameConfig(null);
@@ -126,16 +132,8 @@ function App() {
     setCurrentScreen('landing');
   };
 
-  const aliveImposters = players.filter((player) => player.role === 'imposter' && player.isAlive);
-  const aliveCrewmates = players.filter((player) => player.role === 'crewmate' && player.isAlive);
-  const finalWinner =
-    players.length === 0
-      ? 'No result yet'
-      : aliveImposters.length === 0
-        ? 'Crewmates win'
-        : aliveImposters.length >= aliveCrewmates.length
-          ? 'Imposters win'
-          : 'Game ended early';
+  const winner=getWinner(players);
+  const finalWinner=winner==='crewmate'?'Crewmates win':winner==='imposter'?'Imposters win':'Game ended early';
 
   return (
     <>
@@ -164,6 +162,8 @@ function App() {
       {currentScreen === 'word-pack' ? (
         <WordPackSelection
           onSelectPack={handlePackSelect}
+          onManual={handleManual}
+          requiresHint={gameConfig?.showHint!==false}
           onBack={() => setCurrentScreen('player-entry')}
         />
       ) : null}
@@ -209,7 +209,7 @@ function App() {
         <VotingPhase
           players={players}
           onVotingComplete={handleVotingComplete}
-          onEndGame={handleEndGame}
+          onEndGame={target=>finishRound(applyElimination(players,target))}
           onBack={()=>{if(window.confirm('Discard these votes and return to discussion?'))setCurrentScreen('game-timer');}}
         />
       ) : null}
@@ -233,10 +233,11 @@ function App() {
                 <div className="mt-3 break-words font-display text-4xl leading-tight text-amber-100 sm:text-5xl sm:leading-none">
                   {wordData?.word ?? 'Unknown'}
                 </div>
-                <p className="mt-4 text-sm leading-6 text-slate-300">{wordData?.description}</p>
+                {wordData?.description&&<p className="mt-4 text-sm leading-6 text-slate-300">{wordData.description}</p>}
+                {gameConfig?.showHint!==false&&wordData?.hint&&<p className="mt-2 text-sm text-slate-400">Imposter hint: {wordData.hint}</p>}
               </div>
 
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="mt-5 grid grid-cols-3 gap-2">
                 <StatCard icon="users" label="Players" value={players.length} />
                 <StatCard
                   icon="mask"
@@ -253,8 +254,9 @@ function App() {
               </div>
 
               <div className="mt-6 grid gap-3">
-                <Button disabled={!lastPack || loading} onClick={()=>{if(lastPack)void handlePackSelect(lastPack);}}>Play again · same group</Button>
+                <Button disabled={loading} onClick={()=>{if(lastPack&&!isManual)void handlePackSelect(lastPack);else setCurrentScreen('word-pack');}}>Play again · same group</Button>
                 <Button tone="secondary" onClick={()=>setCurrentScreen('word-pack')}>Change category</Button>
+                <Button tone="secondary" onClick={()=>setCurrentScreen('game-config')}>Edit game settings</Button>
                 <Button tone="ghost" onClick={resetGame}>Home</Button>
               </div>
             </Panel>
@@ -291,6 +293,7 @@ function App() {
                   </div>
                 ))}
               </div>
+              <section className="mt-6 border-t border-white/10 pt-5"><h2 className="font-display text-2xl">Session scores</h2><p className="mt-1 text-sm text-slate-400">{completedRounds} completed round{completedRounds===1?'':'s'} · 1 point per player on the winning team.</p><div className="mt-3 grid gap-2">{[...playerNames].sort((a,b)=>(scores[b]??0)-(scores[a]??0)).map(name=><div className="score-row" key={name}><span>{name}</span><strong>{scores[name]??0}</strong></div>)}</div></section>
             </Panel>
           </div>
         </Screen>
