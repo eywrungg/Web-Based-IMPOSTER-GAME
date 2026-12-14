@@ -83,8 +83,6 @@ function rememberRound(pack: WordPack, data: WordData) {
 function isDuplicate(pack: WordPack, data: WordData, history = getRoundHistory()) {
   const topic = normalizeText(pack.name);
   const word = normalizeText(data.word);
-  const hint = normalizeText(data.imposterHint);
-
   return history.some((item) => {
     const sameTopic = normalizeText(item.topic) === topic || item.packId === pack.id;
 
@@ -92,7 +90,7 @@ function isDuplicate(pack: WordPack, data: WordData, history = getRoundHistory()
       return false;
     }
 
-    return normalizeText(item.word) === word || normalizeText(item.imposterHint) === hint;
+    return normalizeText(item.word) === word;
   });
 }
 
@@ -112,14 +110,12 @@ function validateWordData(pack: WordPack, data: WordData, history = getRoundHist
   }
 
   if (
-    compactWord === compactTopic ||
-    compactTopic.includes(compactWord) ||
-    compactWord.includes(compactTopic)
+    compactWord === compactTopic
   ) {
     return 'topic-echo';
   }
 
-  if (hint.includes(word) || word.includes(hint)) {
+  if ((' '+hint+' ').includes(' '+word+' ') || (' '+word+' ').includes(' '+hint+' ')) {
     return 'hint-leaks-word';
   }
 
@@ -132,10 +128,10 @@ function validateWordData(pack: WordPack, data: WordData, history = getRoundHist
 
 async function requestAIWord(pack: WordPack): Promise<WordData> {
   const recent=getRoundHistory().filter(item=>normalizeText(item.topic)===normalizeText(pack.name)).slice(0,20).map(item=>item.word);
-  const response=await fetch('/api/generate-word',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:pack.name,recent}),signal:AbortSignal.timeout(13000)});
-  if(!response.ok) throw new Error('AI_UNAVAILABLE');
+  const response=await fetch('/api/generate-word',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:pack.name,recent}),signal:AbortSignal.timeout(18000)});
+  if(!response.ok) throw new Error('TOPIC_LOOKUP_UNAVAILABLE');
   const data: WordData=await response.json();
-  if(validateWordData(pack,data))throw new Error('INVALID_AI_WORD');
+  if(validateWordData(pack,data,[]))throw new Error('INVALID_TOPIC_WORD');
   rememberRound(pack,data);
   return data;
 }
@@ -340,6 +336,7 @@ const fallbackWords: Record<string, WordData[]> = {
 };
 
 const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
+  { keywords:["body","human body","body parts","human anatomy","anatomy","organs","organ","parts of the body","katawan","body organs"], words:[{"word":"Heart","description":"Organ that pumps blood","imposterHint":"Works all day"},{"word":"Brain","description":"Organ that controls the body","imposterHint":"Helps you think"},{"word":"Lungs","description":"Organs used for breathing","imposterHint":"Work when you inhale"},{"word":"Eyes","description":"Organs used for seeing","imposterHint":"Help you notice things"},{"word":"Nose","description":"Organ used for smelling","imposterHint":"Found on the face"},{"word":"Ear","description":"Organ used for hearing","imposterHint":"Detects sounds"},{"word":"Tongue","description":"Muscle used for tasting","imposterHint":"Found inside the mouth"},{"word":"Skin","description":"Outer covering of the body","imposterHint":"Protects you from outside"},{"word":"Teeth","description":"Hard structures used for chewing","imposterHint":"Used during meals"},{"word":"Hand","description":"Part used for holding things","imposterHint":"Helps you grab objects"},{"word":"Foot","description":"Part used for walking","imposterHint":"Touches the ground"},{"word":"Knee","description":"Joint that bends the leg","imposterHint":"Helps with movement"},{"word":"Elbow","description":"Joint that bends the arm","imposterHint":"Moves when you reach"},{"word":"Stomach","description":"Organ that digests food","imposterHint":"Works after meals"},{"word":"Kidney","description":"Organ that filters blood","imposterHint":"Helps remove waste"},{"word":"Liver","description":"Organ that processes nutrients","imposterHint":"Works inside the body"},{"word":"Bone","description":"Hard structure supporting the body","imposterHint":"Gives you shape"},{"word":"Muscle","description":"Tissue that helps you move","imposterHint":"Gets stronger with exercise"},{"word":"Finger","description":"Part used to touch things","imposterHint":"Useful for small tasks"},{"word":"Shoulder","description":"Joint connecting arm and torso","imposterHint":"Helps you lift things"},{"word":"Hair","description":"Strands growing on the skin","imposterHint":"Often needs grooming"},{"word":"Spine","description":"Bones supporting the back","imposterHint":"Helps you stand upright"},{"word":"Blood","description":"Liquid carrying oxygen around the body","imposterHint":"Moves through vessels"},{"word":"Thumb","description":"Short digit on the hand","imposterHint":"Helps you grip things"}] },
   { keywords:["classroom","class room","school supplies","classroom objects","classroom items","classroom things","school objects","school items","things in school","silid aralan"], words:[{"word":"Whiteboard","description":"A board for writing lessons","imposterHint":"Used during lessons"},{"word":"Pencil","description":"A tool for writing","imposterHint":"Found in a school bag"},{"word":"Desk","description":"A table for schoolwork","imposterHint":"Used by students"},{"word":"Eraser","description":"Removes pencil marks","imposterHint":"Helps fix mistakes"},{"word":"Ruler","description":"Measures straight lines","imposterHint":"Used for schoolwork"},{"word":"Notebook","description":"Pages for writing notes","imposterHint":"Often carried to school"},{"word":"Marker","description":"A pen with colored ink","imposterHint":"Used for writing on surfaces"},{"word":"Projector","description":"Displays images on a wall","imposterHint":"Used during presentations"},{"word":"Calculator","description":"A device for doing math","imposterHint":"Useful in some subjects"},{"word":"Textbook","description":"Book used for learning","imposterHint":"Contains lessons"},{"word":"Chalk","description":"A stick used for writing","imposterHint":"Used by teachers"},{"word":"School Bag","description":"Bag for carrying books","imposterHint":"Taken to school daily"},{"word":"Chair","description":"Seat for one person","imposterHint":"Found in most rooms"},{"word":"Pencil Case","description":"Small bag for writing tools","imposterHint":"Stores small objects"},{"word":"Scissors","description":"Tool used to cut paper","imposterHint":"Used in school projects"},{"word":"Glue","description":"Used to stick things together","imposterHint":"Useful for crafts"},{"word":"Bulletin Board","description":"Displays notices and schoolwork","imposterHint":"Often on a wall"},{"word":"Clock","description":"Shows the time","imposterHint":"Helps with schedules"},{"word":"Paper","description":"Thin sheet for writing","imposterHint":"Used in many activities"},{"word":"Highlighter","description":"Pen for marking important text","imposterHint":"Useful for studying"}] },
   { keywords:["beach","seaside","dagat","beach items"], words:[{"word":"Sandcastle","description":"A shape built from sand","imposterHint":"Made outdoors"},{"word":"Surfboard","description":"Board for riding waves","imposterHint":"Used in water"},{"word":"Seashell","description":"Hard covering from sea animals","imposterHint":"Often found on the shore"},{"word":"Sunscreen","description":"Protects skin from sunlight","imposterHint":"Useful on sunny days"},{"word":"Beach Ball","description":"Inflatable ball for games","imposterHint":"Fun with friends"},{"word":"Towel","description":"Cloth for drying off","imposterHint":"Often brought on trips"},{"word":"Flip Flops","description":"Open shoes for warm weather","imposterHint":"Worn outdoors"},{"word":"Umbrella","description":"Provides shade or rain cover","imposterHint":"Useful on hot days"}] },
   { keywords:["kitchen","cooking utensils","kitchen items","kitchen utensils","kusina"], words:[{"word":"Frying Pan","description":"Flat pan for cooking food","imposterHint":"Often used with heat"},{"word":"Spoon","description":"Tool for scooping food","imposterHint":"Used at meals"},{"word":"Knife","description":"Tool for cutting food","imposterHint":"Often has a handle"},{"word":"Cutting Board","description":"Flat surface for food preparation","imposterHint":"Used before cooking"},{"word":"Rice Cooker","description":"Machine for cooking rice","imposterHint":"Common in Filipino homes"},{"word":"Plate","description":"Flat dish for serving food","imposterHint":"Used at mealtime"},{"word":"Kettle","description":"Container for heating water","imposterHint":"Can get hot"},{"word":"Blender","description":"Machine for mixing ingredients","imposterHint":"Uses electricity"}] },
@@ -513,14 +510,12 @@ function generateCustomFallback(topic: string): WordData {
     icon: 'spark',
   };
   const normalizedTopic = normalizeText(topic);
-  const matched = customFallbacks.find((fallback) =>
-    fallback.keywords.some(keyword => (' '+normalizedTopic+' ').includes(' '+normalizeText(keyword)+' ')),
-  );
+  const matched = customFallbacks.find(fallback => fallback.keywords.some(keyword=>normalizeText(keyword)===normalizedTopic));
 
   if (matched) return chooseNonDuplicate(pack, matched.words);
   const known = Object.keys(fallbackWords).find(key => normalizedTopic === key);
   if (known) return chooseNonDuplicate(pack, fallbackWords[known]);
-  throw new Error('Custom topic requires an available AI connection.');
+  throw new Error('No matching local topic.');
 }
 
 export async function generateWordFromPack(pack: WordPack): Promise<WordData> {
