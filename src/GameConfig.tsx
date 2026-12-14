@@ -14,7 +14,7 @@ interface GameConfigProps {
   initialConfig?: GameConfig | null;
   mode?: 'local' | 'online' | 'ai';
   onContinue: (config: GameConfig) => void;
-  onBack: () => void;
+  onBack: (config:GameConfig) => void;
 }
 
 function maxImposters(n: number) { return Math.min(12, Math.floor((n-1)/2)); }
@@ -28,7 +28,7 @@ export default function GameConfigComponent({ initialConfig, mode='local', onCon
   return (
     <Screen width="narrow">
       <div className="flow-v2">
-        <BackButton onClick={onBack} />
+        <BackButton onClick={()=>onBack(config)} />
         <header className="flow-heading"><h1>Set up your game</h1><p>Choose how many friends are playing and how difficult the round should be.</p></header>
         <div className="setup-panel">
           <Counter label="Players" detail="4–25 people" value={config.playerCount} min={4} max={25} onChange={n=>update({playerCount:n,imposterCount:Math.min(config.imposterCount,maxImposters(n))})}/>
