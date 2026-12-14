@@ -67,8 +67,8 @@ async function groqWord(key,topic,recent){
 let calls=[];
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
- if(req.method!=='POST')return res.status(405).json({error:'METHOD_NOT_ALLOWED'});
- let body;try{body=typeof req.body==='string'?JSON.parse(req.body):req.body;}catch{return res.status(400).json({error:'INVALID_REQUEST'});}
+ if(req.method!=='POST'&&req.method!=='GET')return res.status(405).json({error:'METHOD_NOT_ALLOWED'});
+ let body;try{body=req.method==='GET'?{topic:req.query?.topic}:typeof req.body==='string'?JSON.parse(req.body):req.body;}catch{return res.status(400).json({error:'INVALID_REQUEST'});}
  const topic=typeof body?.topic==='string'?body.topic.trim():'';
  if(!topic||topic.length>80||!/[\p{L}\p{N}]/u.test(topic))return res.status(400).json({error:'INVALID_TOPIC'});
  const recent=Array.isArray(body?.recent)?body.recent.filter(v=>typeof v==='string'&&v.length<=40).slice(0,20):[];
