@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import LandingPage from './LandingPage';
 import ModeSelection from './ModeSelection';
 import GameConfigComponent from './GameConfig';
@@ -35,6 +35,9 @@ function App() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [wordData, setWordData] = useState<{ word: string; description: string; hint: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [generationStage,setGenerationStage]=useState('Finding a familiar word and hint');
+  const [generationPercent,setGenerationPercent]=useState<number|undefined>(undefined);
+  const generation=useRef<AbortController|null>(null);
   const [lastPack, setLastPack] = useState<WordPack | null>(null);
   const [generationError, setGenerationError] = useState('');
   const [scores,setScores]=useState<Record<string,number>>(()=>Object.create(null));
@@ -66,14 +69,19 @@ function App() {
   };
 
   const handlePackSelect = async (pack: WordPack) => {
-    if (loading) return;
+    if (generation.current) return;
+    const controller=new AbortController();
+    generation.current=controller;
+    setGenerationStage(pack.preferLocal?'Preparing on-device AI':'Finding a familiar word and hint');
+    setGenerationPercent(undefined);
     setLoading(true);
     setGenerationError('');
     try {
       const data = pack.id.startsWith('custom-')
-        ? await generateCustomWordPack(pack.name)
+        ? await generateCustomWordPack(pack.name,{preferLocal:pack.preferLocal,signal:controller.signal,onProgress:(stage,percent)=>{if(!controller.signal.aborted){setGenerationStage(stage);setGenerationPercent(percent);}}})
         : await generateWordFromPack(pack);
 
+      if(controller.signal.aborted)return;
       setLastPack(pack);
       setIsManual(false);
       setWordData({
@@ -84,10 +92,11 @@ function App() {
 
       setCurrentScreen('role-assignment');
     } catch (error) {
+      if(controller.signal.aborted)return;
       console.error('Error generating word:', error);
       setGenerationError('Could not find a suitable word right now. Retry your topic or make it more specific.');
     } finally {
-      setLoading(false);
+      if(generation.current===controller){generation.current=null;setLoading(false);}
     }
   };
 
@@ -179,8 +188,10 @@ function App() {
             <div className="mx-auto mb-6 h-16 w-16 animate-spin rounded-full border-4 border-amber-300 border-t-transparent" />
             <h2 className="font-display text-4xl text-white">Building the secret</h2>
             <p className="mt-3 text-sm leading-6 text-slate-300">
-              Finding a familiar word and a short hint for your topic.
+              {generationStage}
             </p>
+            {generationPercent!==undefined&&<div className="mt-4"><progress className="local-ai-progress" max={100} value={generationPercent}/><p className="mt-1 text-sm text-slate-300">{generationPercent}%</p></div>}
+            <Button tone="secondary" className="mt-5 w-full" onClick={()=>{generation.current?.abort();generation.current=null;setLoading(false);}}>Cancel</Button>
           </Panel>
         </div>
       ) : null}
