@@ -128,7 +128,7 @@ function VotingPhase({ players, onVotingComplete, onEndGame }: VotingPhaseProps)
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-white/10">
                       <div
-                        className="h-full rounded-full bg-linear-to-r from-red-500 to-orange-300 transition-all duration-500"
+                        className="h-full rounded-full bg-red-400 transition-all duration-500"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
@@ -144,7 +144,7 @@ function VotingPhase({ players, onVotingComplete, onEndGame }: VotingPhaseProps)
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-white/10">
                     <div
-                      className="h-full rounded-full bg-linear-to-r from-slate-500 to-slate-300 transition-all duration-500"
+                      className="h-full rounded-full bg-slate-400 transition-all duration-500"
                       style={{ width: `${(skipCount / alivePlayers.length) * 100}%` }}
                     />
                   </div>
