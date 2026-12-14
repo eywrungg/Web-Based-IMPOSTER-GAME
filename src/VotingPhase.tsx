@@ -3,54 +3,13 @@ import type { Player } from './types';
 import { Button, IconBadge, Notice, Panel, ProgressBar, Screen } from './ui';
 import { Icon } from './icons';
 import { cn } from './utils';
+import { countVotes, findEliminatedPlayer } from './gameRules';
 
 interface VotingPhaseProps {
   players: Player[];
   onVotingComplete: (votedOutPlayer: Player | null) => void;
-  onEndGame: () => void;
+  onEndGame: (target: Player | null) => void;
   onBack: () => void;
-}
-
-function countVotes(votes: Record<string, string>) {
-  const counts: Record<string, number> = {};
-  let skipCount = 0;
-
-  Object.values(votes).forEach((vote) => {
-    if (vote === 'skip') {
-      skipCount += 1;
-      return;
-    }
-
-    counts[vote] = (counts[vote] || 0) + 1;
-  });
-
-  return { counts, skipCount };
-}
-
-function findEliminatedPlayer(players: Player[], votes: Record<string, string>) {
-  const { counts, skipCount } = countVotes(votes);
-  let leadingPlayerId: string | null = null;
-  let leadingVotes = 0;
-  let tied = false;
-
-  Object.entries(counts).forEach(([playerId, voteCount]) => {
-    if (voteCount > leadingVotes) {
-      leadingPlayerId = playerId;
-      leadingVotes = voteCount;
-      tied = false;
-      return;
-    }
-
-    if (voteCount === leadingVotes && voteCount > 0) {
-      tied = true;
-    }
-  });
-
-  if (!leadingPlayerId || tied || skipCount >= leadingVotes) {
-    return null;
-  }
-
-  return players.find((player) => player.id === leadingPlayerId) || null;
 }
 
 function VotingPhase({ players, onVotingComplete, onEndGame, onBack }: VotingPhaseProps) {
@@ -189,8 +148,8 @@ function VotingPhase({ players, onVotingComplete, onEndGame, onBack }: VotingPha
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-xs uppercase tracking-[0.24em] text-slate-500">No elimination</div>
-                  <h2 className="mt-2 font-display text-4xl text-white">The vote did not land.</h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-300">It was a tie, a full skip, or no player had a clear lead.</p>
+                  <h2 className="mt-2 font-display text-4xl text-white">No one is eliminated.</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">The vote was tied or skipping received at least as many votes as the leading player.</p>
                 </div>
                 <IconBadge icon="shuffle" />
               </div>
@@ -199,10 +158,10 @@ function VotingPhase({ players, onVotingComplete, onEndGame, onBack }: VotingPha
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Button onClick={() => onVotingComplete(eliminatedPlayer)} icon={eliminatedPlayer ? 'check' : 'refresh'} className="py-4">
-              {eliminatedPlayer ? 'Apply result' : 'Run another debate'}
+              {eliminatedPlayer ? 'Continue round' : 'Run another debate'}
             </Button>
-            <Button onClick={onEndGame} tone="danger" icon="skull" className="py-4">
-              End and reveal all
+            <Button onClick={()=>onEndGame(eliminatedPlayer)} tone="danger" icon="skull" className="py-4">
+              End game & reveal
             </Button>
           </div>
         </div>
@@ -253,7 +212,7 @@ function VotingPhase({ players, onVotingComplete, onEndGame, onBack }: VotingPha
                 ))}
             </div>
 
-            <Button onClick={() => setSelectedVote('skip')} tone="secondary" className={cn("mt-4 w-full py-4",selectedVote==='skip'?'ring-2 ring-amber-300':'')}>Skip this vote</Button>
+            <Button onClick={() => setSelectedVote('skip')} aria-pressed={selectedVote==='skip'} tone="secondary" className={cn("mt-4 w-full py-4",selectedVote==='skip'?'ring-2 ring-amber-300':'')}>Skip this vote</Button>
             <Button disabled={!selectedVote} onClick={()=>{if(selectedVote)recordVote(selectedVote);}} className="mt-3 w-full py-4">Confirm vote</Button>
           </div>
         </Panel>
