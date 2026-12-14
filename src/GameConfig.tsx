@@ -245,7 +245,7 @@ function GameConfigComponent({ onContinue, onBack }: GameConfigProps) {
               decrementDisabled={config.playerCount <= 4}
               incrementDisabled={config.playerCount >= 25}
               icon="users"
-              accentClass="bg-[linear-gradient(135deg,rgba(251,191,36,0.22),rgba(249,115,22,0.18))] text-amber-200"
+              accentClass="bg-amber-300/15 text-amber-200"
             />
 
             <Stepper
@@ -264,7 +264,7 @@ function GameConfigComponent({ onContinue, onBack }: GameConfigProps) {
               decrementDisabled={config.imposterCount <= 1}
               incrementDisabled={config.imposterCount >= maxImposters}
               icon="mask"
-              accentClass="bg-[linear-gradient(135deg,rgba(239,68,68,0.22),rgba(153,27,27,0.2))] text-red-200"
+              accentClass="bg-red-500/15 text-red-200"
             />
 
             <Panel tone="soft" className="p-5">
@@ -290,7 +290,7 @@ function GameConfigComponent({ onContinue, onBack }: GameConfigProps) {
                       className={cn(
                         'rounded-2xl border px-4 py-4 text-left transition duration-300 hover:-translate-y-0.5',
                         isActive
-                          ? 'border-amber-200/30 bg-[linear-gradient(135deg,rgba(251,191,36,0.18),rgba(249,115,22,0.12))]'
+                          ? 'border-amber-200/30 bg-amber-300/10'
                           : 'border-white/10 bg-white/[0.04] hover:border-amber-300/20 hover:bg-white/[0.06]',
                       )}
                     >
