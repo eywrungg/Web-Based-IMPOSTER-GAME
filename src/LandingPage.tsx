@@ -1,47 +1,42 @@
-import { Icon, type IconName } from './icons';
+import { useState } from 'react';
+import { Icon } from './icons';
 import { Button, Screen } from './ui';
 
 interface LandingPageProps { onEnter: () => void; }
 
-const steps: { icon: IconName; title: string; description: string }[] = [
-  { icon: 'lock', title: '01 / Reveal', description: 'The crew gets a word. The imposter gets a hint.' },
-  { icon: 'users', title: '02 / Bluff', description: 'Give a clue. Listen closely. Trust no one.' },
-  { icon: 'vote', title: '03 / Vote', description: 'Find the fake before they fool everyone.' },
-];
-
-function LandingPage({ onEnter }: LandingPageProps) {
+export default function LandingPage({ onEnter }: LandingPageProps) {
+  const [showRules, setShowRules] = useState(false);
   return (
-    <Screen align="center" width="wide">
-      <main className="case-landing">
-        <header className="case-nav">
-          <div className="case-brand"><span className="case-logo"><Icon name="mask" className="h-6 w-6" /></span> IMPOSTER</div>
-          <div className="case-meta"><i /> Local party game</div>
+    <Screen width="wide">
+      <main className="home-v2">
+        <header className="home-nav">
+          <a href="#home" className="home-brand" aria-label="Imposter home"><Icon name="mask" className="h-7 w-7" /> imposter<span>.</span></a>
+          <button type="button" className="text-link" onClick={() => setShowRules(!showRules)} aria-expanded={showRules}>How to play</button>
         </header>
-        <section className="case-hero">
-          <div className="animate-fadeInUp">
-            <div className="case-kicker">Social deduction / 001</div>
-            <h1 className="case-title">Trust<span>no one.</span></h1>
-            <p className="case-description">Everyone knows the secret word. Except the imposter. Bluff your way through the clues, or expose the fake.</p>
-            <div className="case-actions">
-              <Button onClick={onEnter} icon="play" iconRight="arrow-right">Start game</Button>
-              <small>4–25 players · One phone</small>
+        <section id="home" className="home-hero">
+          <div className="home-copy">
+            <h1>One of you<br />is <span>lying.</span></h1>
+            <p>Everyone knows the secret word. Except the imposter. Can you find the fake before they fool you?</p>
+            <div className="home-actions">
+              <Button onClick={onEnter} iconRight="arrow-right">Start a game</Button>
+              <button type="button" className="text-link" onClick={() => setShowRules(!showRules)} aria-expanded={showRules}>Read the rules</button>
             </div>
+            <div className="home-facts"><span>4–25 players</span><span>One phone</span><span>No sign-up</span></div>
           </div>
-          <div className="case-deck animate-scaleIn" aria-hidden="true">
-            <div className="case-file">
-              <div className="case-file-top"><span>CASE FILE / 001</span><span className="case-stamp">CLASSIFIED</span></div>
-              <div className="case-mystery"><div className="case-ring" /><div className="case-mask"><Icon name="mask" /></div></div>
-              <div className="case-redacted" /><div className="case-redacted short" />
-              <div className="case-file-bottom"><span><Icon name="lock" className="h-4 w-4" /> Identity concealed</span><strong>???</strong></div>
-            </div>
+          <div className="home-art" aria-hidden="true">
+            <div className="playing-card playing-card-back"><span>?</span></div>
+            <div className="playing-card playing-card-front"><div className="playing-card-corner">I</div><Icon name="mask" className="playing-mask" /><div className="playing-card-title">IMPOSTER</div><div className="playing-card-corner bottom">I</div></div>
+            <div className="playing-card playing-card-crew"><span>?</span></div>
           </div>
         </section>
-        <section className="case-steps" aria-label="How to play">
-          {steps.map(step => <div key={step.title} className="case-step"><span className="case-step-icon"><Icon name={step.icon} className="h-5 w-5" /></span><div><h2>{step.title}</h2><p>{step.description}</p></div></div>)}
+        {showRules && <section className="rules-v2" aria-label="How to play">
+          <div className="flex items-center justify-between gap-4"><h2>How to play</h2><button className="text-link" type="button" onClick={() => setShowRules(false)}>Close</button></div>
+          <ol><li><strong>Reveal your role.</strong> Pass the phone. Crewmates see the word; imposters may get a hint.</li><li><strong>Give a clue.</strong> Take turns saying one word or short phrase. Don't say the secret word.</li><li><strong>Vote.</strong> Privately choose the most suspicious player. A tie or a leading skip vote means nobody leaves.</li><li><strong>Win.</strong> Crew wins by catching all imposters. Imposters win when they equal or outnumber the crew.</li></ol>
+        </section>}
+        <section className="home-how" aria-label="Game phases">
+          {[['01','Reveal','Only you see your role.'],['02','Bluff','Give a clue. Read the room.'],['03','Vote','Find the imposter.']].map(([n,title,body]) => <div key={n}><span>{n}</span><h2>{title}</h2><p>{body}</p></div>)}
         </section>
-        <footer className="case-footer"><span>No accounts needed</span><span>Pass • Play • Repeat</span></footer>
       </main>
     </Screen>
   );
 }
-export default LandingPage;
