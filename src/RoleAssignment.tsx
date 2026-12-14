@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Player } from './types';
 import { Button, IconBadge, Notice, Panel, ProgressBar, Screen } from './ui';
 import { Icon } from './icons';
@@ -49,6 +49,7 @@ function RoleAssignment({
   const [assignedPlayers] = useState<Player[]>(() => assignRoles(players, imposterCount));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [isRevealed, setIsRevealed] = useState(false);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const currentPlayer = assignedPlayers[currentPlayerIndex];
   const isImposter = currentPlayer?.role === 'imposter';
@@ -97,7 +98,21 @@ function RoleAssignment({
 
           {!isRevealed ? (
             <div className="p-5 sm:p-8">
-              <div className="rounded-[28px] border border-white/10 bg-black/20 p-6 text-center sm:p-10">
+              <div className="reveal-swipe rounded-[28px] border border-white/10 bg-black/20 p-6 text-center sm:p-10"
+                onPointerDown={(event) => {
+                  if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+                  swipeStart.current = { x: event.clientX, y: event.clientY };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerUp={(event) => {
+                  const start = swipeStart.current;
+                  swipeStart.current = null;
+                  if (start && start.y - event.clientY >= 45 && Math.abs(event.clientX - start.x) < start.y - event.clientY) {
+                    setIsRevealed(true);
+                  }
+                }}
+                onPointerCancel={() => { swipeStart.current = null; }}
+              >
                 <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-[28px] border border-amber-200/20 bg-amber-300/[0.08] text-amber-200">
                   <Icon name="lock" className="h-9 w-9" />
                 </div>
@@ -107,8 +122,12 @@ function RoleAssignment({
                 <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-300">
                   Hand the device to {currentPlayer.name}. Everyone else looks away until the screen is covered again.
                 </p>
-                <Button onClick={() => setIsRevealed(true)} icon="eye-off" className="mt-8 w-full py-4 text-base sm:w-auto">
-                  Reveal private role
+                <div className="mt-6 flex flex-col items-center gap-2 text-amber-200" aria-hidden="true">
+                  <svg className="swipe-arrow h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 12 6-6 6 6M6 19l6-6 6 6" /></svg>
+                  <span className="text-xs font-semibold uppercase tracking-widest">Swipe up to reveal</span>
+                </div>
+                <Button onPointerDown={(event) => event.stopPropagation()} onClick={() => setIsRevealed(true)} icon="eye-off" className="mt-4 w-full py-4 text-base sm:w-auto">
+                  Tap to reveal
                 </Button>
               </div>
             </div>
