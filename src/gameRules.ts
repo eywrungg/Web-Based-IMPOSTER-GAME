@@ -49,7 +49,7 @@ export function isUpSwipe(dx:number,dy:number) {
 
 export function addRoundScore(scores:Record<string,number>,players:Player[],winner:Winner) {
   if(!winner)return scores;
-  const next={...scores};
+  const next: Record<string,number> = Object.assign(Object.create(null), scores);
   for(const p of players)next[p.name]=(next[p.name]??0)+(p.role===winner?1:0);
   return next;
 }
