@@ -26,10 +26,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(251, 191, 36, 0.08), transparent 22rem),
-    radial-gradient(circle at top right, rgba(249, 115, 22, 0.08), transparent 26rem),
-    linear-gradient(180deg, #111111 0%, #090909 45%, #050505 100%);
+  background:#0d1014;
   color: #f8fafc;
 }
 
@@ -66,11 +63,7 @@ button {
 }
 
 .screen-grid {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8), transparent 92%);
+  background-image:none;
 }
 
 .custom-scrollbar {
@@ -89,7 +82,7 @@ button {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(251, 191, 36, 0.88), rgba(249, 115, 22, 0.88));
+  background:#f5d36a;
   border-radius: 999px;
 }
 
@@ -201,10 +194,10 @@ button {
 /* Case-file visual system — shared across the entire game. */
 :root { --case-bg:#0d1014; --case-surface:#171b21; --case-line:#30353c; --case-gold:#f5d36a; }
 body { background:var(--case-bg); }
-.game-shell { background: radial-gradient(ellipse at 82% 0%, #24251e 0%, transparent 42%), var(--case-bg); }
+.game-shell { background:var(--case-bg); }
 .game-shell .screen-grid { background-size:56px 56px; opacity:.16; }
 .game-panel { box-shadow:0 14px 42px #0003; }
-.game-panel-default { background:linear-gradient(145deg,#1a1e24,#13171c); border-color:#34383e; }
+.game-panel-default { background:#171b21; border-color:#34383e; }
 .game-panel-soft { background:#15191f; border-color:#2d323a; }
 .game-button { min-height:44px; letter-spacing:.015em; touch-action:manipulation; }
 .game-button:not(:disabled):active { transform:translateY(1px) scale(.985); }
@@ -230,9 +223,9 @@ body { background:var(--case-bg); }
 .case-actions .game-button { min-height:56px; padding:14px 24px; font-size:16px; }
 .case-actions small { color:#aeb5c0; font-size:12px; }
 .case-deck { min-width:0; position:relative; padding:24px 16px 12px; }
-.case-deck:before { content:''; position:absolute; inset:8% 0; background:radial-gradient(ellipse,#f5d36a16,transparent 68%); pointer-events:none; }
+.case-deck:before { content:''; position:absolute; inset:8% 0; background:none; pointer-events:none; }
 .case-file { position:relative; border:1px solid #55503c; background:#1b2026; border-radius:22px; padding:20px; min-height:288px; box-shadow:0 24px 60px #0007; isolation:isolate; }
-.case-file:before { content:''; position:absolute; inset:0; border-radius:inherit; background:repeating-linear-gradient(0deg,transparent 0 5px,#ffffff03 5px 6px); pointer-events:none; }
+.case-file:before { content:''; position:absolute; inset:0; border-radius:inherit; background:none; pointer-events:none; }
 .case-file-top { display:flex; justify-content:space-between; align-items:center; font-size:10px; letter-spacing:.16em; color:#aab1b9; }
 .case-stamp { color:var(--case-gold); border:1px solid #74643a; border-radius:5px; padding:5px 7px; }
 .case-mystery { height:150px; display:grid; place-items:center; position:relative; }
@@ -274,3 +267,18 @@ body { background:var(--case-bg); }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
 }
+
+.game-shell [class*="bg-linear-to-"], .game-shell [class*="bg-gradient-to-"] { background-image:none; background-color:#f5d36a; }
+.game-shell [class*="bg-linear-to-"][class*="from-red-"] { background-color:#ef6669; }
+.game-shell [class*="bg-linear-to-"][class*="from-emerald-"] { background-color:#60d6a1; }
+.game-shell [class*="bg-linear-to-"][class*="from-slate-"] { background-color:#8994a4; }
+.game-shell [class*="bg-linear-to-"][class*="from-orange-"] { background-color:#f6a85f; }
+.game-shell [class*="bg-[linear-gradient"] { background-image:none; background-color:#f5d36a; }
+.game-shell .game-button-danger { background:#b82e42; }
+.game-shell .game-button-success { background:#157e57; }
+.game-shell .game-button-primary { background:#f5d36a; }
+.reveal-swipe { touch-action:none; user-select:none; -webkit-user-select:none; cursor:grab; }
+.reveal-swipe:active { cursor:grabbing; }
+.reveal-swipe .swipe-arrow { display:block; font-size:24px; line-height:1; animation:swipe-nudge 1.6s ease-in-out infinite; }
+@keyframes swipe-nudge { 50% { transform:translateY(-6px); } }
+@media(max-width:480px){ .game-shell .game-panel { min-width:0; } .game-shell .game-panel .flex.items-start.justify-between { flex-wrap:wrap; } }
