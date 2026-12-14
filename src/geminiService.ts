@@ -1,6 +1,6 @@
 import type { WordPack } from './types';
 
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
+const GEMINI_API_KEY = import.meta.env?.VITE_GEMINI_API_KEY || '';
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 const HISTORY_STORAGE_KEY = 'imposter-round-history-v1';
 const HISTORY_LIMIT = 80;
