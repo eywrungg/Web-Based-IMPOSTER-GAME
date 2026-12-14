@@ -37,7 +37,8 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [lastPack, setLastPack] = useState<WordPack | null>(null);
   const [generationError, setGenerationError] = useState('');
-  const [scores,setScores]=useState<Record<string,number>>({});
+  const [scores,setScores]=useState<Record<string,number>>(()=>Object.create(null));
+  const [draftNames,setDraftNames]=useState<string[]>([]);
   const [completedRounds,setCompletedRounds]=useState(0);
   const [isManual,setIsManual]=useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [currentScreen]);
@@ -47,8 +48,8 @@ function App() {
   };
 
   const handleSelectMode = (mode: GameMode) => {
+    if(gameMode!==mode)setGameConfig(null);
     setGameMode(mode);
-    setGameConfig(null);
     setCurrentScreen('game-config');
   };
 
@@ -58,8 +59,9 @@ function App() {
   };
 
   const handlePlayersContinue = (names: string[]) => {
-    if(names.length!==playerNames.length || names.some(n=>!playerNames.includes(n))){setScores({});setCompletedRounds(0);}
+    if(names.length!==playerNames.length || names.some(n=>!playerNames.includes(n))){setScores(Object.create(null));setCompletedRounds(0);}
     setPlayerNames(names);
+    setDraftNames(names);
     setCurrentScreen('word-pack');
   };
 
@@ -121,10 +123,11 @@ function App() {
 
   const resetGame = () => {
     setPlayers([]);
-    setScores({});
+    setScores(Object.create(null));
     setCompletedRounds(0);
     setIsManual(false);
     setPlayerNames([]);
+    setDraftNames([]);
     setWordData(null);
     setGameConfig(null);
     setLastPack(null);
@@ -146,16 +149,16 @@ function App() {
           initialConfig={gameConfig}
           mode={gameMode}
           onContinue={handleConfigContinue}
-          onBack={() => setCurrentScreen('mode-selection')}
+          onBack={config=>{setGameConfig(config);setCurrentScreen('mode-selection');}}
         />
       ) : null}
 
       {currentScreen === 'player-entry' && gameConfig ? (
         <PlayerEntry
           config={gameConfig}
-          initialNames={playerNames}
+          initialNames={draftNames.length?draftNames:playerNames}
           onContinue={handlePlayersContinue}
-          onBack={() => setCurrentScreen('game-config')}
+          onBack={names=>{setDraftNames(names);setCurrentScreen('game-config');}}
         />
       ) : null}
 
@@ -171,12 +174,12 @@ function App() {
       {generationError && !loading ? <div role="alert" className="game-error-toast"><span>{generationError}</span><Button tone="secondary" onClick={()=>setGenerationError('')}>Dismiss</Button></div> : null}
 
       {loading ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-4 text-white backdrop-blur-xl">
+        <div role="status" aria-live="polite" className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 px-4 text-white">
           <Panel className="w-full max-w-md p-8 text-center">
             <div className="mx-auto mb-6 h-16 w-16 animate-spin rounded-full border-4 border-amber-300 border-t-transparent" />
             <h2 className="font-display text-4xl text-white">Building the secret</h2>
             <p className="mt-3 text-sm leading-6 text-slate-300">
-              Generating a word and a safer imposter hint for this round.
+              Choosing a secret word and hint. If generation fails, you can try a built-in category or enter your own word.
             </p>
           </Panel>
         </div>
