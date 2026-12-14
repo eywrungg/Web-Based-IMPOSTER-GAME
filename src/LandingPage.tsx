@@ -1,82 +1,47 @@
-import { useState } from 'react';
-import { Icon } from './icons';
-import { Button, Panel, Screen } from './ui';
+import { Icon, type IconName } from './icons';
+import { Button, Screen } from './ui';
 
-interface LandingPageProps {
-  onEnter: () => void;
-}
+interface LandingPageProps { onEnter: () => void; }
+
+const steps: { icon: IconName; title: string; description: string }[] = [
+  { icon: 'lock', title: '01 / Reveal', description: 'The crew gets a word. The imposter gets a hint.' },
+  { icon: 'users', title: '02 / Bluff', description: 'Give a clue. Listen closely. Trust no one.' },
+  { icon: 'vote', title: '03 / Vote', description: 'Find the fake before they fool everyone.' },
+];
 
 function LandingPage({ onEnter }: LandingPageProps) {
-  const [isEntering, setIsEntering] = useState(false);
-
-  const handleEnter = () => {
-    setIsEntering(true);
-    window.setTimeout(onEnter, 280);
-  };
-
-  if (isEntering) {
-    return (
-      <Screen align="center" width="narrow">
-        <Panel className="mx-auto max-w-xl p-8 text-center animate-scaleIn sm:p-10">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-[24px] border border-white/10 bg-white/[0.05] text-amber-200">
-            <Icon name="mask" className="h-8 w-8" />
-          </div>
-          <h1 className="font-display text-4xl text-white">Hide the screen.</h1>
-          <p className="mt-3 text-sm leading-6 text-slate-300">The first role reveal is next.</p>
-        </Panel>
-      </Screen>
-    );
-  }
-
   return (
     <Screen align="center" width="wide">
-      <main className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-5xl flex-col justify-center py-8">
-        <div className="max-w-4xl">
-          <div className="mb-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-            <span className="h-px w-10 bg-amber-300/60" />
-            One phone party game
-          </div>
-
-          <h1 className="font-display text-[clamp(5.5rem,18vw,13rem)] leading-[0.76] text-white">
-            Imposter
-          </h1>
-
-          <p className="mt-8 max-w-2xl text-2xl font-semibold leading-9 text-white sm:text-3xl">
-            Everyone gets the word.
-            <br />
-            The imposter gets a hint.
-          </p>
-
-          <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
-            Pass the phone, drop one careful clue, then vote for the person who sounds like they are guessing.
-          </p>
-
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button onClick={handleEnter} iconRight="arrow-right" className="w-full py-4 text-base sm:w-auto sm:min-w-[12rem]">
-              Start
-            </Button>
-            <div className="text-sm leading-6 text-slate-400">
-              4-25 players. No accounts. Same room.
+      <main className="case-landing">
+        <header className="case-nav">
+          <div className="case-brand"><span className="case-logo"><Icon name="mask" className="h-6 w-6" /></span> IMPOSTER</div>
+          <div className="case-meta"><i /> Local party game</div>
+        </header>
+        <section className="case-hero">
+          <div className="animate-fadeInUp">
+            <div className="case-kicker">Social deduction / 001</div>
+            <h1 className="case-title">Trust<span>no one.</span></h1>
+            <p className="case-description">Everyone knows the secret word. Except the imposter. Bluff your way through the clues, or expose the fake.</p>
+            <div className="case-actions">
+              <Button onClick={onEnter} icon="play" iconRight="arrow-right">Start game</Button>
+              <small>4–25 players · One phone</small>
             </div>
           </div>
-        </div>
-
-        <div className="mt-12 grid max-w-4xl gap-0 border-y border-white/10 sm:grid-cols-3">
-          {[
-            ['1', 'Reveal', 'Crew sees the word. Imposter sees only a hint.'],
-            ['2', 'Talk', 'Each player gives one clue without saying too much.'],
-            ['3', 'Vote', 'Catch the fake or let them blend in.'],
-          ].map(([number, title, body]) => (
-            <div key={title} className="border-white/10 py-5 sm:border-r sm:px-5 sm:last:border-r-0">
-              <div className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-200">{number}</div>
-              <div className="mt-3 text-lg font-semibold text-white">{title}</div>
-              <p className="mt-2 max-w-xs text-sm leading-6 text-slate-400">{body}</p>
+          <div className="case-deck animate-scaleIn" aria-hidden="true">
+            <div className="case-file">
+              <div className="case-file-top"><span>CASE FILE / 001</span><span className="case-stamp">CLASSIFIED</span></div>
+              <div className="case-mystery"><div className="case-ring" /><div className="case-mask"><Icon name="mask" /></div></div>
+              <div className="case-redacted" /><div className="case-redacted short" />
+              <div className="case-file-bottom"><span><Icon name="lock" className="h-4 w-4" /> Identity concealed</span><strong>???</strong></div>
             </div>
-          ))}
-        </div>
+          </div>
+        </section>
+        <section className="case-steps" aria-label="How to play">
+          {steps.map(step => <div key={step.title} className="case-step"><span className="case-step-icon"><Icon name={step.icon} className="h-5 w-5" /></span><div><h2>{step.title}</h2><p>{step.description}</p></div></div>)}
+        </section>
+        <footer className="case-footer"><span>No accounts needed</span><span>Pass • Play • Repeat</span></footer>
       </main>
     </Screen>
   );
 }
-
 export default LandingPage;
