@@ -268,12 +268,6 @@ body { background:var(--case-bg); }
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
 }
 
-.game-shell [class*="bg-linear-to-"], .game-shell [class*="bg-gradient-to-"] { background-image:none; background-color:#f5d36a; }
-.game-shell [class*="bg-linear-to-"][class*="from-red-"] { background-color:#ef6669; }
-.game-shell [class*="bg-linear-to-"][class*="from-emerald-"] { background-color:#60d6a1; }
-.game-shell [class*="bg-linear-to-"][class*="from-slate-"] { background-color:#8994a4; }
-.game-shell [class*="bg-linear-to-"][class*="from-orange-"] { background-color:#f6a85f; }
-.game-shell [class*="bg-[linear-gradient"] { background-image:none; background-color:#f5d36a; }
 .game-shell .game-button-danger { background:#b82e42; }
 .game-shell .game-button-success { background:#157e57; }
 .game-shell .game-button-primary { background:#f5d36a; }
