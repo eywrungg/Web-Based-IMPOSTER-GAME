@@ -125,3 +125,14 @@ test('unfamiliar custom topics use the server AI adapter with valid response',as
  await assert.rejects(()=>generateCustomWordPack('astronomy equipment'));
  }finally{globalThis.fetch=original;delete globalThis.window;}
 });
+
+test('body topic and aliases generate familiar anatomy words without any key',async()=>{
+ const store=new Map();globalThis.window={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+ const allowed=['Heart','Brain','Lungs','Eyes','Nose','Ear','Tongue','Skin','Teeth','Hand','Foot','Knee','Elbow','Stomach','Kidney','Liver','Bone','Muscle','Finger','Shoulder','Hair','Spine','Blood','Thumb'];
+ try{
+ const seen=[];
+ for(let i=0;i<18;i++){const item=await generateCustomWordPack('body');assert.ok(allowed.includes(item.word));assert.ok(item.imposterHint);seen.push(item.word);}
+ assert.equal(new Set(seen).size,18);
+ for(const topic of ['Human Body','Body parts','Anatomy','katawan'])assert.ok(allowed.includes((await generateCustomWordPack(topic)).word));
+ }finally{delete globalThis.window;}
+});
