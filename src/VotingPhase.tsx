@@ -8,6 +8,7 @@ interface VotingPhaseProps {
   players: Player[];
   onVotingComplete: (votedOutPlayer: Player | null) => void;
   onEndGame: () => void;
+  onBack: () => void;
 }
 
 function countVotes(votes: Record<string, string>) {
@@ -27,7 +28,7 @@ function countVotes(votes: Record<string, string>) {
 }
 
 function findEliminatedPlayer(players: Player[], votes: Record<string, string>) {
-  const { counts } = countVotes(votes);
+  const { counts, skipCount } = countVotes(votes);
   let leadingPlayerId: string | null = null;
   let leadingVotes = 0;
   let tied = false;
@@ -45,17 +46,19 @@ function findEliminatedPlayer(players: Player[], votes: Record<string, string>) 
     }
   });
 
-  if (!leadingPlayerId || tied) {
+  if (!leadingPlayerId || tied || skipCount >= leadingVotes) {
     return null;
   }
 
   return players.find((player) => player.id === leadingPlayerId) || null;
 }
 
-function VotingPhase({ players, onVotingComplete, onEndGame }: VotingPhaseProps) {
+function VotingPhase({ players, onVotingComplete, onEndGame, onBack }: VotingPhaseProps) {
   const [votes, setVotes] = useState<Record<string, string>>({});
   const [currentVoter, setCurrentVoter] = useState(0);
   const [showResults, setShowResults] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [selectedVote, setSelectedVote] = useState<string | null>(null);
 
   const alivePlayers = useMemo(() => players.filter((player) => player.isAlive), [players]);
   const currentPlayer = alivePlayers[currentVoter];
@@ -70,6 +73,8 @@ function VotingPhase({ players, onVotingComplete, onEndGame }: VotingPhaseProps)
 
     const nextVotes = { ...votes, [currentPlayer.id]: targetPlayerId };
     setVotes(nextVotes);
+    setReady(false);
+    setSelectedVote(null);
 
     if (currentVoter < alivePlayers.length - 1) {
       setCurrentVoter((current) => current + 1);
@@ -89,7 +94,17 @@ function VotingPhase({ players, onVotingComplete, onEndGame }: VotingPhaseProps)
     delete nextVotes[previousVoter.id];
     setVotes(nextVotes);
     setCurrentVoter((current) => current - 1);
+    setReady(false);
+    setSelectedVote(null);
   };
+
+  if (!ready && !showResults) {
+    return <Screen align="center" width="narrow"><div className="flow-v2">
+      <div className="flex items-center justify-between"><Button tone="ghost" onClick={onBack}>Back to discussion</Button>{currentVoter>0&&<Button tone="ghost" onClick={handleBack}>Undo last vote</Button>}</div>
+      <ProgressBar label="Secret votes" current={currentVoter} total={alivePlayers.length}/>
+      <Panel className="p-8 text-center"><p className="text-slate-400">Pass the phone to</p><h1 className="mt-3 break-words font-display text-5xl text-white">{currentPlayer?.name}</h1><p className="mt-4 text-slate-300">Only this player should see the vote.</p><Button className="mt-6 w-full" onClick={()=>setReady(true)}>I'm ready to vote</Button></Panel>
+    </div></Screen>;
+  }
 
   if (showResults) {
     return (
@@ -228,18 +243,18 @@ function VotingPhase({ players, onVotingComplete, onEndGame }: VotingPhaseProps)
                   <button
                     key={player.id}
                     type="button"
-                    onClick={() => recordVote(player.id)}
-                    className="group flex min-h-16 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-red-300/30 hover:bg-red-500/[0.08]"
+                    aria-pressed={selectedVote===player.id}
+                    onClick={() => setSelectedVote(player.id)}
+                    className={cn("group flex min-h-16 items-center justify-between gap-4 rounded-2xl border p-4 text-left transition",selectedVote===player.id?"border-amber-300 bg-amber-300/10":"border-white/10 bg-white/[0.04]")}
                   >
                     <span className="font-semibold text-white">{player.name}</span>
-                    <Icon name="arrow-right" className="h-4 w-4 text-slate-500 transition group-hover:translate-x-1 group-hover:text-red-200" />
+                    {selectedVote===player.id&&<Icon name="check" className="h-5 w-5 text-amber-300"/>}
                   </button>
                 ))}
             </div>
 
-            <Button onClick={() => recordVote('skip')} tone="secondary" icon="shuffle" className="mt-4 w-full py-4">
-              Skip this vote
-            </Button>
+            <Button onClick={() => setSelectedVote('skip')} tone="secondary" className={cn("mt-4 w-full py-4",selectedVote==='skip'?'ring-2 ring-amber-300':'')}>Skip this vote</Button>
+            <Button disabled={!selectedVote} onClick={()=>{if(selectedVote)recordVote(selectedVote);}} className="mt-3 w-full py-4">Confirm vote</Button>
           </div>
         </Panel>
 
