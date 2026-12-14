@@ -29,14 +29,7 @@ export function Screen({
         : 'max-w-6xl';
 
   return (
-    <div className={cn('relative min-h-screen overflow-hidden bg-ink-950 text-white', className)}>
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-24 top-[-5rem] h-80 w-80 rounded-full bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.35),rgba(245,158,11,0)_70%)] blur-3xl" />
-        <div className="absolute right-[-6rem] top-[18%] h-96 w-96 rounded-full bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.26),rgba(251,191,36,0)_70%)] blur-3xl" />
-        <div className="absolute bottom-[-7rem] left-[28%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle_at_center,rgba(251,146,60,0.24),rgba(251,146,60,0)_72%)] blur-3xl" />
-        <div className="screen-grid absolute inset-0 opacity-40" />
-      </div>
-
+    <div className={cn('game-shell relative min-h-screen overflow-hidden bg-ink-950 text-white', className)}>
       <div
         className={cn(
           'relative z-10 flex min-h-screen px-4 py-4 sm:px-6 sm:py-6 lg:px-10',
@@ -66,7 +59,8 @@ export function Panel({ className, tone = 'default', ...props }: PanelProps) {
   return (
     <div
       className={cn(
-        'rounded-[28px] border backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.28)]',
+        'game-panel rounded-[24px] border',
+        `game-panel-${tone}`,
         toneClass,
         className,
       )}
@@ -121,19 +115,20 @@ export function Button({
 }: ButtonProps) {
   const toneClass =
     tone === 'danger'
-      ? 'border border-red-400/20 bg-[linear-gradient(135deg,#dc2626,#991b1b)] text-white shadow-[0_16px_40px_rgba(153,27,27,0.38)]'
+      ? 'border border-red-400/20 bg-red-700 text-white shadow-[0_16px_40px_rgba(153,27,27,0.38)]'
       : tone === 'success'
-        ? 'border border-emerald-400/20 bg-[linear-gradient(135deg,#10b981,#047857)] text-white shadow-[0_16px_40px_rgba(4,120,87,0.34)]'
+        ? 'border border-emerald-400/20 bg-emerald-700 text-white shadow-[0_16px_40px_rgba(4,120,87,0.34)]'
         : tone === 'secondary'
           ? 'border border-white/12 bg-white/[0.05] text-white hover:border-amber-300/30 hover:bg-white/[0.08]'
           : tone === 'ghost'
             ? 'border border-transparent bg-transparent text-slate-300 hover:bg-white/[0.05] hover:text-white'
-            : 'border border-amber-200/30 bg-[linear-gradient(135deg,#fbbf24,#f97316)] text-stone-950 shadow-[0_18px_48px_rgba(249,115,22,0.35)]';
+            : 'border border-amber-200/30 bg-amber-300 text-stone-950 shadow-[0_18px_48px_rgba(249,115,22,0.35)]';
 
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold transition duration-300 hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50',
+        'game-button inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition duration-200 hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50',
+        `game-button-${tone}`,
         toneClass,
         className,
       )}
@@ -175,10 +170,10 @@ export function ProgressBar({
   const percentage = total === 0 ? 0 : Math.max(0, Math.min(100, (current / total) * 100));
   const accentClass =
     accent === 'red'
-      ? 'from-red-500 via-red-400 to-orange-300'
+      ? 'bg-red-400'
       : accent === 'emerald'
-        ? 'from-emerald-500 via-emerald-400 to-lime-300'
-        : 'from-amber-300 via-amber-400 to-orange-400';
+        ? 'bg-emerald-400'
+        : 'bg-amber-300';
 
   return (
     <div>
@@ -190,7 +185,7 @@ export function ProgressBar({
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-white/8">
         <div
-          className={cn('h-full rounded-full bg-linear-to-r transition-all duration-500', accentClass)}
+          className={cn('h-full rounded-full transition-all duration-500', accentClass)}
           style={{ width: `${percentage}%` }}
         />
       </div>
