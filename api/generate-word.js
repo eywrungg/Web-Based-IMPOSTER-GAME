@@ -9,26 +9,74 @@ export function validWord(data,topic,recent=[]){
  const w=norm(word),t=norm(topic),h=norm(imposterHint);
  return !!w&&!!h&&w!==t&&!h.includes(w)&&!w.includes(h)&&!recent.some(s=>norm(s)===w);
 }
-// Best-effort per-instance request throttle; provider free-plan quota is the hard limit.
+
+// Public semantic lookup: no LLM credentials, paid plan, or fabricated words.
+const titleCase=s=>s.replace(/(^|\s)\p{L}/gu,c=>c.toUpperCase());
+const cleanTitle=s=>s.trim().replace(/\s*\([^)]*\)$/,'').replace(/_/g,' ');
+const excluded=/^(list of|index of|outline of|history of|timeline of|category:|template:|portal:|wikipedia:|disambiguation|the following|other|information|article|example|thing|stuff|type|types|system|systems)\b/i;
+const safeCandidate=(word,topic)=>typeof word==='string'&&word.length>=2&&word.length<=34&&word.split(/\s+/).length<=4&&/^[\p{L}][\p{L}\p{N} &'’-]*$/u.test(word)&&!excluded.test(word)&&norm(word)!==norm(topic)&&norm(word)!==norm(topic)+'s'&&norm(word)+'s'!==norm(topic);
+const cache=new Map();
+async function readJSON(url,headers={}){
+ try{const res=await fetch(url,{headers,signal:AbortSignal.timeout(4500)});return res.ok?await res.json():null;}catch{return null;}
+}
+function clueFor(topic,word,relation){
+ const short=topic.trim().split(/\s+/).length<=4&&topic.length<=32&&!norm(topic).includes(norm(word))&&!norm(word).includes(norm(topic));
+ const hint=short?'Related to '+topic.toLowerCase():'Connected to the chosen topic';
+ const desc=short?(relation==='part'?'A part of '+topic.toLowerCase():relation==='kind'?'A kind of '+topic.toLowerCase():'Associated with '+topic.toLowerCase()):'Associated with your chosen topic';
+ return {word:titleCase(word),description:desc,imposterHint:hint};
+}
+export async function lookupWord(topic,recent=[]){
+ const cacheKey=topic.toLowerCase().trim();
+ let entries=cache.get(cacheKey)?.entries;
+ if(!entries||Date.now()-cache.get(cacheKey).at>3600000){
+  const requests=[['rel_com','part'],['rel_gen','kind'],['rel_trg','related'],['ml','related']];
+  const jobs=requests.map(async([param,relation],source)=>{
+   const url=new URL('https://api.datamuse.com/words');url.search=new URLSearchParams({[param]:topic,max:'45',md:'pf'}).toString();
+   const result=await readJSON(url.toString());
+   return Array.isArray(result)?result.flatMap((item,index)=>{
+    if(typeof item?.word!=='string')return [];
+    const tags=Array.isArray(item.tags)?item.tags:[];
+    if(tags.some(t=>['v','adj','adv','n'].includes(t))&&!tags.includes('n'))return [];
+    const freq=Number(tags.find(t=>typeof t==='string'&&t.startsWith('f:'))?.slice(2)??0);
+    return [{word:item.word,relation,rank:100-source*12-index*2+Math.min(20,Math.log1p(freq)*4)}];
+   }):[];
+  });
+  const wiki=new URL('https://en.wikipedia.org/w/api.php');
+  wiki.search=new URLSearchParams({action:'query',list:'search',srsearch:topic,srlimit:'25',srnamespace:'0',srprop:'',format:'json',utf8:'1'}).toString();
+  jobs.push(readJSON(wiki.toString(),{'User-Agent':'ImposterGame/1.0 (https://web-based-imposter-game.vercel.app/)'}).then(result=>Array.isArray(result?.query?.search)?result.query.search.map((item,i)=>({word:cleanTitle(item.title??''),relation:'related',rank:79-i*2})):[]));
+  const all=(await Promise.all(jobs)).flat().filter(x=>safeCandidate(x.word,topic)).sort((a,b)=>b.rank-a.rank);
+  const seen=new Set();
+  entries=all.filter(x=>{const k=norm(x.word);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,70);
+  if(entries.length){if(cache.size>=150)cache.delete(cache.keys().next().value);cache.set(cacheKey,{at:Date.now(),entries});}
+ }
+ const candidates=entries.map(x=>clueFor(topic,x.word,x.relation)).filter(x=>validWord(x,topic,[]));
+ const unused=candidates.filter(x=>!recent.some(w=>norm(w)===norm(x.word)));
+ // Prefer fresh, familiar highly ranked answers. If all have been played, reuse oldest.
+ const pool=unused.length?unused.slice(0,12):candidates.slice().sort((a,b)=>recent.findIndex(w=>norm(w)===norm(b.word))-recent.findIndex(w=>norm(w)===norm(a.word))).slice(0,5);
+ return pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
+}
+async function groqWord(key,topic,recent){
+ try{
+  const upstream=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},signal:AbortSignal.timeout(7000),body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'system',content:system},{role:'user',content:JSON.stringify({topic,avoid:recent})}],reasoning_effort:'low',max_completion_tokens:512,temperature:0.7,response_format:{type:'json_schema',json_schema:{name:'game_word',strict:true,schema}}})});
+  if(!upstream.ok)return null;
+  const result=await upstream.json();
+  const data=JSON.parse(result.choices?.[0]?.message?.content??'null');
+  return validWord(data,topic,recent)?{word:data.word.trim(),description:data.description.trim(),imposterHint:data.imposterHint.trim()}:null;
+ }catch{return null;}
+}
 let calls=[];
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='POST')return res.status(405).json({error:'METHOD_NOT_ALLOWED'});
- const key=process.env.GROQ_API_KEY;
- if(!key)return res.status(503).json({error:'AI_NOT_CONFIGURED'});
  let body;try{body=typeof req.body==='string'?JSON.parse(req.body):req.body;}catch{return res.status(400).json({error:'INVALID_REQUEST'});}
  const topic=typeof body?.topic==='string'?body.topic.trim():'';
- if(!topic||topic.length>80)return res.status(400).json({error:'INVALID_TOPIC'});
+ if(!topic||topic.length>80||!/[\p{L}\p{N}]/u.test(topic))return res.status(400).json({error:'INVALID_TOPIC'});
  const recent=Array.isArray(body?.recent)?body.recent.filter(v=>typeof v==='string'&&v.length<=40).slice(0,20):[];
  const now=Date.now();calls=calls.filter(t=>now-t<60000);
- if(calls.length>=15)return res.status(429).json({error:'FREE_LIMIT'});
+ if(calls.length>=30)return res.status(429).json({error:'TRY_AGAIN_SHORTLY'});
  calls.push(now);
- try{
-  const upstream=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},signal:AbortSignal.timeout(9000),body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'system',content:system},{role:'user',content:JSON.stringify({topic,avoid:recent})}],reasoning_effort:'low',max_completion_tokens:512,temperature:0.7,response_format:{type:'json_schema',json_schema:{name:'game_word',strict:true,schema}}})});
-  if(!upstream.ok)return res.status(upstream.status===429?429:503).json({error:upstream.status===429?'FREE_LIMIT':'AI_UNAVAILABLE'});
-  const result=await upstream.json();
-  const data=JSON.parse(result.choices?.[0]?.message?.content??'null');
-  if(!validWord(data,topic,recent))return res.status(422).json({error:'INVALID_AI_WORD'});
-  return res.status(200).json({word:data.word.trim(),description:data.description.trim(),imposterHint:data.imposterHint.trim()});
- }catch{return res.status(503).json({error:'AI_UNAVAILABLE'});}
+ const key=process.env.GROQ_API_KEY;
+ const data=(key?await groqWord(key,topic,recent):null)??await lookupWord(topic,recent);
+ if(data)return res.status(200).json(data);
+ return res.status(422).json({error:'NO_RELATED_WORDS'});
 }
