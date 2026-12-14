@@ -100,3 +100,28 @@ test('word history avoids early repeats and tolerates unavailable storage',async
   assert.ok((await generateWordFromPack(pack)).word);assert.deepEqual(getRoundHistory(),[]);
  } finally { delete globalThis.window; }
 });
+
+test('classroom generates many familiar distinct words without any API key',async()=>{
+ const store=new Map();globalThis.window={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+ const allowed=['Whiteboard','Pencil','Desk','Eraser','Ruler','Notebook','Marker','Projector','Calculator','Textbook','Chalk','School Bag','Chair','Pencil Case','Scissors','Glue','Bulletin Board','Clock','Paper','Highlighter'];
+ try{
+ const words=[];
+ for(let i=0;i<12;i++){const item=await generateCustomWordPack('Classroom');assert.ok(allowed.includes(item.word));assert.ok(item.imposterHint);words.push(item.word);}
+ assert.equal(new Set(words).size,12);
+ for(const topic of ['Classroom objects','classroom items','beach','kitchen','fruits','hospital','transportation','bedroom','birthday','jobs','colors','shopping mall','bathroom','weather','vegetables','music']){
+ const item=await generateCustomWordPack(topic);assert.ok(item.word&&item.description&&item.imposterHint,topic);
+ }
+ }finally{delete globalThis.window;}
+});
+test('unfamiliar custom topics use the server AI adapter with valid response',async()=>{
+ const original=globalThis.fetch;globalThis.window={};
+ try{
+ globalThis.fetch=async(url,options)=>{
+ assert.equal(url,'/api/generate-word');assert.equal(JSON.parse(options.body).topic,'astronomy equipment');
+ return new Response(JSON.stringify({word:'Telescope',description:'Tool for viewing distant objects',imposterHint:'Used to look far away'}),{status:200});
+ };
+ assert.equal((await generateCustomWordPack('astronomy equipment')).word,'Telescope');
+ globalThis.fetch=async()=>new Response('{}',{status:503});
+ await assert.rejects(()=>generateCustomWordPack('astronomy equipment'));
+ }finally{globalThis.fetch=original;delete globalThis.window;}
+});
