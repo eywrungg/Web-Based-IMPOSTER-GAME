@@ -16,6 +16,7 @@ export interface WordPack {
   description: string;
   icon: IconName;
   words?: string[];
+  preferLocal?: boolean;
 }
 
 export interface GameSession {
