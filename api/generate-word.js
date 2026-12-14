@@ -13,8 +13,8 @@ export function validWord(data,topic,recent=[]){
 // Public semantic lookup: no LLM credentials, paid plan, or fabricated words.
 const titleCase=s=>s.replace(/(^|\s)\p{L}/gu,c=>c.toUpperCase());
 const cleanTitle=s=>s.trim().replace(/\s*\([^)]*\)$/,'').replace(/_/g,' ');
-const excluded=/^(list of|index of|outline of|history of|timeline of|category:|template:|portal:|wikipedia:|disambiguation|the following|other|information|article|example|thing|stuff|type|types|system|systems)\b/i;
-const safeCandidate=(word,topic)=>typeof word==='string'&&word.length>=2&&word.length<=34&&word.split(/\s+/).length<=4&&/^[\p{L}][\p{L}\p{N} &'’-]*$/u.test(word)&&!excluded.test(word)&&norm(word)!==norm(topic)&&norm(word)!==norm(topic)+'s'&&norm(word)+'s'!==norm(topic);
+const excluded=/^(list of|index of|outline of|history of|timeline of|category:|template:|portal:|wikipedia:|disambiguation|the following|other|information|article|example|thing|stuff|type|types|system|systems|goal|purpose|method|process|field|study|subject|concept|object|objects|equipment|activity|activities|work|item|items|area|aspect|form|means|use|way|kind|sort|part|parts|topic|topics|related|reference|research|science|knowledge|development|practice|approach|application|project|industry|group|general)\b/i;
+const safeCandidate=(word,topic)=>typeof word==='string'&&word.length>=2&&word.length<=34&&word.split(/\s+/).length<=4&&/^[\p{L}][\p{L}\p{N} &'’-]*$/u.test(word)&&!excluded.test(word)&&norm(word)!==norm(topic)&&norm(word)!==norm(topic)+'s'&&norm(word)+'s'!==norm(topic)&&!(word.split(/\s+/).length>2&&norm(word).includes(norm(topic)));
 const cache=new Map();
 async function readJSON(url,headers={}){
  try{const res=await fetch(url,{headers,signal:AbortSignal.timeout(4500)});return res.ok?await res.json():null;}catch{return null;}
@@ -31,19 +31,26 @@ export async function lookupWord(topic,recent=[]){
  if(!entries||Date.now()-cache.get(cacheKey).at>3600000){
   const requests=[['rel_com','part'],['rel_gen','kind'],['rel_trg','related'],['ml','related']];
   const jobs=requests.map(async([param,relation],source)=>{
-   const url=new URL('https://api.datamuse.com/words');url.search=new URLSearchParams({[param]:topic,max:'45',md:'pf'}).toString();
+   const url=new URL('https://api.datamuse.com/words');url.search=new URLSearchParams({[param]:topic,max:'45',md:'pdf'}).toString();
    const result=await readJSON(url.toString());
    return Array.isArray(result)?result.flatMap((item,index)=>{
     if(typeof item?.word!=='string')return [];
     const tags=Array.isArray(item.tags)?item.tags:[];
     if(tags.some(t=>['v','adj','adv','n'].includes(t))&&!tags.includes('n'))return [];
     const freq=Number(tags.find(t=>typeof t==='string'&&t.startsWith('f:'))?.slice(2)??0);
-    return [{word:item.word,relation,rank:100-source*12-index*2+Math.min(20,Math.log1p(freq)*4)}];
+    const terms=topic.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t=>t.length>3&&!['things','items','equipment','objects','types','parts'].includes(t));
+    const definitions=Array.isArray(item.defs)?item.defs.join(' ').toLowerCase():'';
+    const matched=terms.filter(t=>definitions.includes(t)).length;
+    const rank=100-source*19-index*2+Math.min(18,Math.log1p(freq)*4)+matched*24-(source>=2&&freq<0.5?12:0);
+    return [{word:item.word,relation,rank}];
    }):[];
   });
   const wiki=new URL('https://en.wikipedia.org/w/api.php');
-  wiki.search=new URLSearchParams({action:'query',list:'search',srsearch:topic,srlimit:'25',srnamespace:'0',srprop:'',format:'json',utf8:'1'}).toString();
-  jobs.push(readJSON(wiki.toString(),{'User-Agent':'ImposterGame/1.0 (https://web-based-imposter-game.vercel.app/)'}).then(result=>Array.isArray(result?.query?.search)?result.query.search.map((item,i)=>({word:cleanTitle(item.title??''),relation:'related',rank:79-i*2})):[]));
+  wiki.search=new URLSearchParams({action:'query',list:'search',srsearch:topic,srlimit:'25',srnamespace:'0',srprop:'snippet',format:'json',utf8:'1'}).toString();
+  jobs.push(readJSON(wiki.toString(),{'User-Agent':'ImposterGame/1.0 (https://web-based-imposter-game.vercel.app/)'}).then(result=>Array.isArray(result?.query?.search)?result.query.search.map((item,i)=>({word:cleanTitle(item.title??''),relation:'related',rank:84-i*3})):[]));
+  const category=new URL('https://en.wikipedia.org/w/api.php');
+  category.search=new URLSearchParams({action:'query',list:'categorymembers',cmtitle:'Category:'+topic,cmtype:'page',cmlimit:'40',format:'json'}).toString();
+  jobs.push(readJSON(category.toString(),{'User-Agent':'ImposterGame/1.0 (https://web-based-imposter-game.vercel.app/)'}).then(result=>Array.isArray(result?.query?.categorymembers)?result.query.categorymembers.map((item,i)=>({word:cleanTitle(item.title??''),relation:'related',rank:97-i*.7})):[]));
   const all=(await Promise.all(jobs)).flat().filter(x=>safeCandidate(x.word,topic)).sort((a,b)=>b.rank-a.rank);
   const seen=new Set();
   entries=all.filter(x=>{const k=norm(x.word);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,70);
@@ -52,7 +59,7 @@ export async function lookupWord(topic,recent=[]){
  const candidates=entries.map(x=>clueFor(topic,x.word,x.relation)).filter(x=>validWord(x,topic,[]));
  const unused=candidates.filter(x=>!recent.some(w=>norm(w)===norm(x.word)));
  // Prefer fresh, familiar highly ranked answers. If all have been played, reuse oldest.
- const pool=unused.length?unused.slice(0,12):candidates.slice().sort((a,b)=>recent.findIndex(w=>norm(w)===norm(b.word))-recent.findIndex(w=>norm(w)===norm(a.word))).slice(0,5);
+ const pool=unused.length?unused.slice(0,5):candidates.slice().sort((a,b)=>recent.findIndex(w=>norm(w)===norm(b.word))-recent.findIndex(w=>norm(w)===norm(a.word))).slice(0,5);
  return pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
 }
 async function groqWord(key,topic,recent){
