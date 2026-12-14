@@ -17,7 +17,7 @@ interface RoundHistoryItem extends WordData {
   createdAt: string;
 }
 
-type ValidationIssue = 'word-empty' | 'topic-echo' | 'hint-leaks-word' | 'duplicate';
+type ValidationIssue = 'word-empty' | 'topic-echo' | 'hint-leaks-word' | 'duplicate' | 'too-complex';
 
 function normalizeText(value: string) {
   return value
@@ -96,6 +96,7 @@ function isDuplicate(pack: WordPack, data: WordData, history = getRoundHistory()
 }
 
 function validateWordData(pack: WordPack, data: WordData, history = getRoundHistory()): ValidationIssue | null {
+  if (!data || typeof data.word !== 'string' || typeof data.description !== 'string' || typeof data.imposterHint !== 'string') return 'word-empty';
   const word = normalizeText(data.word);
   const hint = normalizeText(data.imposterHint);
   const compactTopic = compactText(pack.name);
@@ -103,6 +104,10 @@ function validateWordData(pack: WordPack, data: WordData, history = getRoundHist
 
   if (!word || !data.description.trim() || !hint) {
     return 'word-empty';
+  }
+
+  if (word.split(' ').length > 4 || data.word.length > 34 || hint.split(' ').length > 7 || normalizeText(data.description).split(' ').length > 12) {
+    return 'too-complex';
   }
 
   if (
@@ -129,7 +134,7 @@ function parseWordData(text: string): WordData {
   return JSON.parse(cleanedText) as WordData;
 }
 
-async function requestWord(prompt: string, temperature = 1.05): Promise<WordData> {
+async function requestWord(prompt: string, temperature = 0.65): Promise<WordData> {
   const response = await fetch(GEMINI_API_URL, {
     method: 'POST',
     headers: {
@@ -201,6 +206,11 @@ ${historyPromptBlock(pack)}
 Hard rules:
 - Return exactly one JSON object. No markdown.
 - The secret word must be one specific item, title, person, place, object, song, food, brand, activity, or named example INSIDE the topic.
+- Choose EASY difficulty only: a widely recognized everyday word, popular name, or familiar title. Most teenagers and casual players in the Philippines should recognize it immediately.
+- Prefer 1–2 simple words; use up to 4 only for a famous name/title. Avoid rare species, jargon, technical terms, obscure celebrities, old niche references and abstract concepts.
+- Use simple English (or familiar Filipino names when relevant to the topic). No academic vocabulary.
+- The hint must be 1–7 plain words, concrete but broad enough for multiple answers. Examples: Pizza → "Often shared with friends"; Dog → "A common pet"; Basketball → "Played with a team".
+- Never include the secret word in its hint, and never use a riddle or a philosophical sentence.
 - The secret word must NOT be the topic/category itself.
 - If the topic is an acronym or broad label, do not use that acronym as the word. Example: for "OPM", valid words are "Eraserheads", "Kathang Isip", "Harana", or "Ben&Ben"; invalid word is "OPM".
 - Do not repeat any word or imposterHint in the recent JSON history.
@@ -212,8 +222,8 @@ ${issue ? `The previous candidate failed validation because of: ${issue}. Genera
 JSON shape:
 {
   "word": "specific answer inside the topic, never the topic itself",
-  "description": "brief 4-8 word factual description",
-  "imposterHint": "vague but useful hint for bluffing"
+  "description": "simple 3–8 word factual description",
+  "imposterHint": "simple concrete hint of 1–7 words"
 }`;
 }
 
@@ -221,7 +231,7 @@ async function generateWithGemini(pack: WordPack) {
   let issue: ValidationIssue | undefined;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const data = await requestWord(buildPrompt(pack, issue), 1.05 + attempt * 0.12);
+    const data = await requestWord(buildPrompt(pack, issue), 0.65 - attempt * 0.12);
     const nextIssue = validateWordData(pack, data);
 
     if (!nextIssue) {
@@ -237,135 +247,163 @@ async function generateWithGemini(pack: WordPack) {
 
 const fallbackWords: Record<string, WordData[]> = {
   animals: [
+    {"word":"Dog","description":"Common pet that barks","imposterHint":"Lives with people"},
+    {"word":"Cat","description":"Common pet that meows","imposterHint":"Often sleeps"},
+    {"word":"Lion","description":"Large wild cat","imposterHint":"Found in the wild"},
+    {"word":"Monkey","description":"Animal that climbs trees","imposterHint":"Often seen at zoos"},
+    {"word":"Rabbit","description":"Small animal with long ears","imposterHint":"Can be a pet"},
+    {"word":"Horse","description":"Large animal people ride","imposterHint":"Often lives on farms"},
     {
       word: 'Elephant',
-      description: 'Largest land mammal with trunk',
-      imposterHint: 'Memory and social bonds matter here',
+      description: 'Large animal with a trunk',
+      imposterHint: 'A big animal',
     },
     {
       word: 'Dolphin',
-      description: 'Intelligent marine mammal species',
-      imposterHint: 'Communication style is unusually sophisticated',
+      description: 'Ocean animal that jumps',
+      imposterHint: 'Lives in water',
     },
     {
       word: 'Eagle',
-      description: 'Powerful bird of prey',
-      imposterHint: 'Symbolism often matters as much as biology',
+      description: 'Large bird with sharp claws',
+      imposterHint: 'Can fly',
     },
     {
       word: 'Penguin',
-      description: 'Flightless cold-climate bird',
-      imposterHint: 'Adaptation is part of the appeal',
+      description: 'Bird that cannot fly',
+      imposterHint: 'Likes cold places',
     },
   ],
   food: [
+    {"word":"Adobo","description":"Filipino meat dish","imposterHint":"Often served with rice"},
+    {"word":"Ice Cream","description":"Sweet frozen dessert","imposterHint":"Eaten on hot days"},
+    {"word":"Fries","description":"Fried pieces of potato","imposterHint":"Often a side dish"},
+    {"word":"Fried Chicken","description":"Chicken cooked in oil","imposterHint":"A popular meal"},
+    {"word":"Pancakes","description":"Flat cakes served warm","imposterHint":"Often eaten at breakfast"},
+    {"word":"Siomai","description":"Small steamed dumplings","imposterHint":"A popular snack"},
     {
       word: 'Pizza',
-      description: 'Flatbread dish with toppings',
-      imposterHint: 'Customization can get surprisingly personal',
+      description: 'Flat bread with cheese',
+      imposterHint: 'Often shared with friends',
     },
     {
       word: 'Sushi',
-      description: 'Japanese vinegared rice dish',
-      imposterHint: 'Freshness changes the whole experience',
+      description: 'Japanese rice and fish',
+      imposterHint: 'Often eaten with chopsticks',
     },
     {
       word: 'Burger',
-      description: 'Stacked sandwich with patty',
-      imposterHint: 'Assembly order affects the result',
+      description: 'Meat and bread sandwich',
+      imposterHint: 'A popular fast food',
     },
     {
       word: 'Pasta',
-      description: 'Wheat-based noodle dish',
-      imposterHint: 'Timing makes a bigger difference than expected',
+      description: 'Noodles served with sauce',
+      imposterHint: 'Often eaten for dinner',
     },
   ],
   movies: [
+    {"word":"Frozen","description":"Animated movie about sisters","imposterHint":"Has famous songs"},
+    {"word":"Shrek","description":"Animated movie about an ogre","imposterHint":"A funny movie"},
+    {"word":"Spider-Man","description":"Movie about a masked hero","imposterHint":"Has action scenes"},
+    {"word":"Minions","description":"Animated movie with yellow characters","imposterHint":"A family movie"},
     {
       word: 'Inception',
-      description: 'Nolan dream heist thriller',
-      imposterHint: 'Layers make simple answers suspicious',
+      description: 'Movie about dreams',
+      imposterHint: 'A popular action movie',
     },
     {
       word: 'Avatar',
-      description: 'Cameron sci-fi epic',
-      imposterHint: 'Visual immersion is central to the memory',
+      description: 'Movie with blue characters',
+      imposterHint: 'A fictional world',
     },
     {
       word: 'Titanic',
-      description: 'Historical disaster romance',
-      imposterHint: 'A known ending still carries drama',
+      description: 'Movie about a sinking ship',
+      imposterHint: 'A famous love story',
     },
     {
       word: 'Interstellar',
-      description: 'Space exploration drama',
-      imposterHint: 'Science and emotion are both debated',
+      description: 'Movie about space travel',
+      imposterHint: 'A science fiction movie',
     },
   ],
   sports: [
+    {"word":"Volleyball","description":"Sport with a ball and net","imposterHint":"Requires teamwork"},
+    {"word":"Badminton","description":"Sport with a shuttlecock","imposterHint":"Uses a racket"},
+    {"word":"Boxing","description":"Sport with two fighters","imposterHint":"Uses gloves"},
+    {"word":"Running","description":"Moving quickly on foot","imposterHint":"Needs stamina"},
     {
       word: 'Basketball',
-      description: 'Indoor court team sport',
-      imposterHint: 'Vertical space changes the strategy',
+      description: 'Sport with a ball and hoop',
+      imposterHint: 'Played with a team',
     },
     {
       word: 'Tennis',
-      description: 'Racket sport with net',
-      imposterHint: 'Mental rhythm can decide everything',
+      description: 'Sport with rackets and a net',
+      imposterHint: 'Often played outdoors',
     },
     {
       word: 'Swimming',
-      description: 'Competitive aquatic racing',
-      imposterHint: 'Technique matters more than it first appears',
+      description: 'Moving through water',
+      imposterHint: 'Can be a race',
     },
     {
       word: 'Soccer',
-      description: 'Global field team sport',
-      imposterHint: 'Spacing and patience create chances',
+      description: 'Sport with goals and a ball',
+      imposterHint: 'Played on a field',
     },
   ],
   technology: [
+    {"word":"Headphones","description":"Device for listening to audio","imposterHint":"Often worn"},
+    {"word":"Keyboard","description":"Device for typing","imposterHint":"Used with computers"},
+    {"word":"Camera","description":"Device that takes pictures","imposterHint":"Used on trips"},
+    {"word":"Charger","description":"Device that gives power","imposterHint":"Easy to forget"},
     {
       word: 'Smartphone',
-      description: 'Portable touchscreen computer',
-      imposterHint: 'Battery trade-offs shape daily use',
+      description: 'Phone with a touch screen',
+      imposterHint: 'Used every day',
     },
     {
       word: 'Laptop',
-      description: 'Portable personal computer',
-      imposterHint: 'Portability and power keep competing',
+      description: 'Portable computer',
+      imposterHint: 'Used for work or school',
     },
     {
       word: 'Smartwatch',
-      description: 'Wearable digital device',
-      imposterHint: 'Small screens force strange decisions',
+      description: 'Watch with a digital screen',
+      imposterHint: 'Can track your steps',
     },
     {
       word: 'Drone',
-      description: 'Remote controlled flying device',
-      imposterHint: 'Location rules can change the plan',
+      description: 'Small remote controlled aircraft',
+      imposterHint: 'Can take photos',
     },
   ],
   countries: [
+    {"word":"Philippines","description":"Island country in Southeast Asia","imposterHint":"Has many islands"},
+    {"word":"Thailand","description":"Country in Southeast Asia","imposterHint":"Popular with tourists"},
+    {"word":"Canada","description":"Country in North America","imposterHint":"Has large forests"},
+    {"word":"South Korea","description":"Country in East Asia","imposterHint":"Known for entertainment"},
     {
       word: 'Japan',
-      description: 'East Asian island nation',
-      imposterHint: 'Tradition and modernity sit close together',
+      description: 'Island country in Asia',
+      imposterHint: 'Known for its food',
     },
     {
       word: 'France',
-      description: 'Western European country',
-      imposterHint: 'Taste and history are often discussed',
+      description: 'Country in Western Europe',
+      imposterHint: 'Popular tourist destination',
     },
     {
       word: 'Brazil',
-      description: 'Largest South American country',
-      imposterHint: 'Scale and energy are hard to ignore',
+      description: 'Country in South America',
+      imposterHint: 'Known for sports',
     },
     {
       word: 'Norway',
-      description: 'Scandinavian Nordic country',
-      imposterHint: 'Nature shapes much of the image',
+      description: 'Country in Northern Europe',
+      imposterHint: 'Has cold weather',
     },
   ],
 };
@@ -376,23 +414,23 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     words: [
       {
         word: 'Eraserheads',
-        description: 'Iconic Filipino alternative band',
-        imposterHint: 'Nostalgia does a lot of heavy lifting here',
+      description: 'Famous Filipino band',
+      imposterHint: 'Popular with older fans',
       },
       {
         word: 'Kathang Isip',
-        description: 'Ben&Ben folk-pop song',
-        imposterHint: 'Feelings are easier to discuss than details',
+      description: 'Song by Ben and Ben',
+      imposterHint: 'About feelings',
       },
       {
         word: 'Harana',
-        description: 'Classic Filipino serenade song',
-        imposterHint: 'Romance and tradition overlap strongly',
+      description: 'Famous Filipino love song',
+      imposterHint: 'A romantic song',
       },
       {
         word: 'Buwan',
-        description: 'Juan Karlos hit song',
-        imposterHint: 'A dramatic mood is part of the appeal',
+      description: 'Song by Juan Karlos',
+      imposterHint: 'Popular love song',
       },
     ],
   },
@@ -401,18 +439,18 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     words: [
       {
         word: 'Dance Challenge',
-        description: 'Short-form viral routine',
-        imposterHint: 'Timing matters more than originality',
+      description: 'A dance video trend',
+      imposterHint: 'People copy each other',
       },
       {
         word: 'Storytime',
-        description: 'Personal narrative video format',
-        imposterHint: 'Delivery can make ordinary details addictive',
+      description: 'Video telling a personal story',
+      imposterHint: 'Usually involves talking',
       },
       {
         word: 'Duet',
-        description: 'Side-by-side reaction format',
-        imposterHint: 'The response is half the content',
+      description: 'Video next to another video',
+      imposterHint: 'A way to react',
       },
     ],
   },
@@ -421,18 +459,18 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     words: [
       {
         word: 'Group Project',
-        description: 'Shared school assignment',
-        imposterHint: 'Fair contribution is always questionable',
+      description: 'Assignment done by a group',
+      imposterHint: 'Requires teamwork',
       },
       {
         word: 'Cafeteria',
-        description: 'School dining area',
-        imposterHint: 'Routine choices become oddly personal',
+      description: 'Place to eat at school',
+      imposterHint: 'Busy during breaks',
       },
       {
         word: 'Final Exam',
-        description: 'Major end-term test',
-        imposterHint: 'Preparation style reveals personality fast',
+      description: 'Test at the end of class',
+      imposterHint: 'Students prepare for it',
       },
     ],
   },
@@ -441,18 +479,18 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     words: [
       {
         word: 'Crash Landing on You',
-        description: 'Romantic Korean drama',
-        imposterHint: 'The setting makes the romance complicated',
+      description: 'Popular Korean romance show',
+      imposterHint: 'A love story',
       },
       {
         word: 'Goblin',
-        description: 'Fantasy romance Korean drama',
-        imposterHint: 'Immortality changes the emotional stakes',
+      description: 'Popular Korean fantasy show',
+      imposterHint: 'Has magical elements',
       },
       {
         word: 'Reply 1988',
-        description: 'Nostalgic neighborhood drama',
-        imposterHint: 'Small daily moments carry the weight',
+      description: 'Korean show about friends',
+      imposterHint: 'About family and friends',
       },
     ],
   },
@@ -461,18 +499,18 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     words: [
       {
         word: 'Choc Nut',
-        description: 'Peanut milk chocolate candy',
-        imposterHint: 'Texture is part of the memory',
+      description: 'Filipino chocolate candy',
+      imposterHint: 'A sweet treat',
       },
       {
         word: 'Piattos',
-        description: 'Hexagonal potato chips',
-        imposterHint: 'The shape is weirdly memorable',
+      description: 'Popular potato chips',
+      imposterHint: 'A crunchy snack',
       },
       {
         word: 'Nova',
-        description: 'Multigrain Filipino chips',
-        imposterHint: 'People debate whether it feels healthier',
+      description: 'Popular grain chips',
+      imposterHint: 'Comes in a bag',
       },
     ],
   },
@@ -481,18 +519,18 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
     words: [
       {
         word: 'Mobile Legends',
-        description: 'Mobile multiplayer battle arena',
-        imposterHint: 'Team blame arrives very quickly',
+      description: 'Popular team battle game',
+      imposterHint: 'Played with friends',
       },
       {
         word: 'Genshin Impact',
-        description: 'Open-world action RPG',
-        imposterHint: 'Collecting becomes part of the lifestyle',
+      description: 'Game with an open world',
+      imposterHint: 'Explore different places',
       },
       {
         word: 'Call of Duty Mobile',
-        description: 'Mobile first-person shooter',
-        imposterHint: 'Reflexes and loadouts both matter',
+      description: 'Popular phone shooting game',
+      imposterHint: 'Has team matches',
       },
     ],
   },
@@ -501,23 +539,23 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
 const genericCustomFallbacks: WordData[] = [
   {
     word: 'Inside Joke',
-    description: 'Shared private group reference',
-    imposterHint: 'Context decides whether it is funny',
+      description: 'Joke shared by friends',
+      imposterHint: 'Funny to some people',
   },
   {
     word: 'Playlist',
-    description: 'Curated set of songs',
-    imposterHint: 'Personal taste makes ranking difficult',
+      description: 'List of favorite songs',
+      imposterHint: 'Often shared with friends',
   },
   {
     word: 'Favorite Spot',
-    description: 'Preferred place to hang out',
-    imposterHint: 'Comfort matters more than popularity',
+      description: 'Place people like visiting',
+      imposterHint: 'A place to relax',
   },
   {
     word: 'Viral Moment',
-    description: 'Widely shared cultural moment',
-    imposterHint: 'People remember the reaction first',
+      description: 'Popular moment online',
+      imposterHint: 'People talk about it',
   },
 ];
 
