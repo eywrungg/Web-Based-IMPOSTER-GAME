@@ -80,7 +80,7 @@ function ModeSelection({ onSelectMode }: ModeSelectionProps) {
                 onMouseEnter={() => setHoveredMode(mode.id)}
                 onMouseLeave={() => setHoveredMode(null)}
                 className={cn(
-                  'group min-h-[19rem] rounded-[26px] border border-amber-300/20 bg-white/[0.06] p-5 text-left transition duration-300 hover:-translate-y-1 hover:border-amber-200/40 hover:bg-white/[0.08] hover:shadow-[0_30px_90px_rgba(245,158,11,0.18)] sm:min-h-[21rem] lg:rounded-[32px] lg:p-6',
+                  'group min-h-[19rem] rounded-[26px] border border-amber-300/20 bg-white/[0.06] p-5 text-left transition duration-300 hover:-translate-y-1 hover:border-amber-200/40 hover:bg-white/[0.08] hover:shadow-[0_8px_0_#292b30] sm:min-h-[21rem] lg:rounded-[32px] lg:p-6',
                 )}
               >
                 <div className="flex items-start justify-between gap-4">
@@ -118,7 +118,7 @@ function ModeSelection({ onSelectMode }: ModeSelectionProps) {
                 </div>
 
                 <div className="mt-8">
-                  <div className="inline-flex items-center justify-center gap-2 rounded-2xl border border-amber-200/30 bg-[linear-gradient(135deg,#fbbf24,#f97316)] px-5 py-3 text-sm font-semibold text-stone-950 shadow-[0_18px_48px_rgba(249,115,22,0.35)]">
+                  <div className="inline-flex items-center justify-center gap-2 rounded-2xl border border-amber-200/30 bg-amber-300 px-5 py-3 text-sm font-semibold text-stone-950 shadow-[0_4px_0_#a88d3b]">
                     Play this style
                     <Icon name="arrow-right" className="h-4 w-4" />
                   </div>
