@@ -85,7 +85,7 @@ function App() {
       setCurrentScreen('role-assignment');
     } catch (error) {
       console.error('Error generating word:', error);
-      setGenerationError('Couldn't find a suitable word right now. Retry your topic or make it more specific.');
+      setGenerationError('Could not find a suitable word right now. Retry your topic or make it more specific.');
     } finally {
       setLoading(false);
     }
