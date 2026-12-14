@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Player } from './types';
-import { Button, IconBadge, Notice, Panel, ProgressBar, Screen } from './ui';
+import { BackButton, Button, Panel, ProgressBar, Screen } from './ui';
 import { Icon } from './icons';
 import { cn } from './utils';
 
@@ -11,6 +11,9 @@ interface RoleAssignmentProps {
   wordDescription: string;
   imposterHint: string;
   onComplete: (assignedPlayers: Player[]) => void;
+  showHint: boolean;
+  showDescription: boolean;
+  onExit: () => void;
 }
 
 function shuffleIndexes(length: number) {
@@ -44,13 +47,18 @@ function RoleAssignment({
   word,
   wordDescription,
   imposterHint,
-  onComplete,
+  onComplete, showHint, showDescription, onExit,
 }: RoleAssignmentProps) {
   const [assignedPlayers] = useState<Player[]>(() => assignRoles(players, imposterCount));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [isRevealed, setIsRevealed] = useState(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
+  useEffect(() => {
+    const cover = () => { if (document.hidden) setIsRevealed(false); };
+    document.addEventListener('visibilitychange', cover);
+    return () => document.removeEventListener('visibilitychange', cover);
+  }, []);
   const currentPlayer = assignedPlayers[currentPlayerIndex];
   const isImposter = currentPlayer?.role === 'imposter';
   const progress = currentPlayer ? currentPlayerIndex + 1 : 0;
@@ -78,7 +86,8 @@ function RoleAssignment({
 
   return (
     <Screen align="center" width="regular">
-      <div className="mx-auto max-w-3xl space-y-5">
+      <div className="mx-auto max-w-xl space-y-4">
+        <div className="flex justify-between items-center"><BackButton onClick={onExit} label="Exit round"/><span className="text-sm text-slate-400">Pass the phone</span></div>
         <ProgressBar label="Private reveals" current={progress} total={assignedPlayers.length} />
 
         <Panel className="overflow-hidden">
@@ -92,7 +101,7 @@ function RoleAssignment({
                   {currentPlayer.name}
                 </h1>
               </div>
-              <IconBadge icon={isRevealed ? (isImposter ? 'mask' : 'shield') : 'eye-off'} />
+              
             </div>
           </div>
 
@@ -117,10 +126,10 @@ function RoleAssignment({
                   <Icon name="lock" className="h-9 w-9" />
                 </div>
                 <h2 className="mt-7 font-display text-4xl text-white">
-                  Only this player should look.
+                  Ready to reveal?
                 </h2>
                 <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-300">
-                  Hand the device to {currentPlayer.name}. Everyone else looks away until the screen is covered again.
+                  Only {currentPlayer.name} should look at the screen.
                 </p>
                 <div className="mt-6 flex flex-col items-center gap-2 text-amber-200" aria-hidden="true">
                   <svg className="swipe-arrow h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 12 6-6 6 6M6 19l6-6 6 6" /></svg>
@@ -154,13 +163,13 @@ function RoleAssignment({
                         isImposter ? 'text-red-200' : 'text-emerald-200',
                       )}
                     >
-                      {isImposter ? 'Imposter brief' : 'Crewmate brief'}
+                      {isImposter ? 'Imposter' : 'Crewmate'}
                     </div>
                     <h2 className="mt-3 break-words font-display text-4xl leading-none text-white sm:text-5xl">
-                      {isImposter ? 'Blend in.' : 'Protect the word.'}
+                      {isImposter ? 'Blend in.' : 'You know the word.'}
                     </h2>
                   </div>
-                  <IconBadge icon={isImposter ? 'mask' : 'shield'} />
+                  
                 </div>
 
                 <div className="mt-7 rounded-[24px] border border-white/10 bg-black/25 p-5">
@@ -168,24 +177,14 @@ function RoleAssignment({
                     {isImposter ? 'Your hint' : 'Secret word'}
                   </div>
                   <div className="mt-3 break-words font-display text-3xl leading-tight text-white sm:text-5xl sm:leading-none">
-                    {isImposter ? imposterHint : word}
+                    {isImposter ? (showHint ? imposterHint : 'No hint this round') : word}
                   </div>
-                  {!isImposter ? (
+                  {!isImposter && showDescription ? (
                     <p className="mt-4 text-sm leading-6 text-slate-300">{wordDescription}</p>
                   ) : null}
                 </div>
 
-                <Notice
-                  icon={isImposter ? 'target' : 'info'}
-                  title={isImposter ? 'Your mission' : 'Your clue style'}
-                  body={
-                    isImposter
-                      ? 'Ask confident but broad questions. Do not chase details too early.'
-                      : 'Give a clue that proves you know the word without making it too easy.'
-                  }
-                  tone={isImposter ? 'danger' : 'success'}
-                  className="mt-5"
-                />
+                <p className="mt-4 text-sm text-slate-300">{isImposter ? 'Listen carefully and give a believable clue.' : 'Give a short clue without saying the secret word.'}</p>
               </div>
 
               <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -200,12 +199,7 @@ function RoleAssignment({
           )}
         </Panel>
 
-        <Notice
-          icon="warning"
-          title="No table talk yet"
-          body="Roles are still being revealed. Save reactions until the discussion timer starts."
-          tone="warning"
-        />
+        <p className="text-center text-sm text-slate-400">Keep your role secret until everyone is ready.</p>
       </div>
     </Screen>
   );
