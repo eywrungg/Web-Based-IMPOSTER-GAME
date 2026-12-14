@@ -3,6 +3,7 @@ import type { Player } from './types';
 import { BackButton, Button, Panel, ProgressBar, Screen } from './ui';
 import { Icon } from './icons';
 import { cn } from './utils';
+import { assignRoles, isUpSwipe } from './gameRules';
 
 interface RoleAssignmentProps {
   players: string[];
@@ -16,31 +17,6 @@ interface RoleAssignmentProps {
   onExit: () => void;
 }
 
-function shuffleIndexes(length: number) {
-  const indexes = Array.from({ length }, (_, index) => index);
-
-  for (let index = indexes.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [indexes[index], indexes[swapIndex]] = [indexes[swapIndex], indexes[index]];
-  }
-
-  return indexes;
-}
-
-function assignRoles(names: string[], imposterCount: number): Player[] {
-  const shuffledRoleSlots = shuffleIndexes(names.length);
-
-  return names.map((name, index) => ({
-    id: `player-${index}`,
-    name,
-    role: shuffledRoleSlots[index] < imposterCount ? 'imposter' : 'crewmate',
-    isAlive: true,
-    hasVoted: false,
-    tasksCompleted: 0,
-    totalTasks: 5,
-  }));
-}
-
 function RoleAssignment({
   players,
   imposterCount,
@@ -52,6 +28,8 @@ function RoleAssignment({
   const [assignedPlayers] = useState<Player[]>(() => assignRoles(players, imposterCount));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [isRevealed, setIsRevealed] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const reveal = () => { setSeen(true); setIsRevealed(true); };
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -66,6 +44,7 @@ function RoleAssignment({
   const handleNext = () => {
     if (currentPlayerIndex < assignedPlayers.length - 1) {
       setCurrentPlayerIndex((current) => current + 1);
+      setSeen(false);
       setIsRevealed(false);
       return;
     }
@@ -116,8 +95,8 @@ function RoleAssignment({
                 onPointerUp={(event) => {
                   const start = swipeStart.current;
                   swipeStart.current = null;
-                  if (start && start.y - event.clientY >= 45 && Math.abs(event.clientX - start.x) < start.y - event.clientY) {
-                    setIsRevealed(true);
+                  if (start && isUpSwipe(event.clientX-start.x,event.clientY-start.y)) {
+                    reveal();
                   }
                 }}
                 onPointerCancel={() => { swipeStart.current = null; }}
@@ -135,9 +114,10 @@ function RoleAssignment({
                   <svg className="swipe-arrow h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 12 6-6 6 6M6 19l6-6 6 6" /></svg>
                   <span className="text-xs font-semibold uppercase tracking-widest">Swipe up to reveal</span>
                 </div>
-                <Button onPointerDown={(event) => event.stopPropagation()} onClick={() => setIsRevealed(true)} icon="eye-off" className="mt-4 w-full py-4 text-base sm:w-auto">
+                <Button onPointerDown={(event) => event.stopPropagation()} onClick={reveal} icon="eye-off" className="mt-4 w-full py-4 text-base sm:w-auto">
                   Tap to reveal
                 </Button>
+                {seen&&<Button tone="secondary" onPointerDown={e=>e.stopPropagation()} onClick={handleNext} className="mt-3 w-full">{currentPlayerIndex<assignedPlayers.length-1?'Pass to next player':'Start discussion'}</Button>}
               </div>
             </div>
           ) : (
