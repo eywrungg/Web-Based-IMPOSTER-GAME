@@ -1,7 +1,7 @@
 import type { WordPack } from './types';
 
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent';
+const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 const HISTORY_STORAGE_KEY = 'imposter-round-history-v1';
 const HISTORY_LIMIT = 80;
 
@@ -137,6 +137,7 @@ function parseWordData(text: string): WordData {
 async function requestWord(prompt: string, temperature = 0.65): Promise<WordData> {
   const response = await fetch(GEMINI_API_URL, {
     method: 'POST',
+    signal: AbortSignal.timeout(12000),
     headers: {
       'Content-Type': 'application/json',
       'X-goog-api-key': GEMINI_API_KEY,
@@ -149,7 +150,7 @@ async function requestWord(prompt: string, temperature = 0.65): Promise<WordData
         temperature,
         topK: 64,
         topP: 0.95,
-        maxOutputTokens: 420,
+        maxOutputTokens: 1024,
         responseMimeType: 'application/json',
       },
     }),
@@ -246,6 +247,42 @@ async function generateWithGemini(pack: WordPack) {
 }
 
 const fallbackWords: Record<string, WordData[]> = {
+  everyday: [
+    {"word":"Umbrella","description":"Keeps you dry in rain","imposterHint":"Useful outside"},
+    {"word":"Pillow","description":"Soft support for your head","imposterHint":"Used at night"},
+    {"word":"Toothbrush","description":"Tool for cleaning teeth","imposterHint":"Used every morning"},
+    {"word":"Mirror","description":"Shows your reflection","imposterHint":"Found in many rooms"},
+    {"word":"Spoon","description":"Tool for eating food","imposterHint":"Often made of metal"},
+    {"word":"Chair","description":"Furniture for sitting","imposterHint":"Found in homes"},
+    {"word":"Shoes","description":"Something worn on feet","imposterHint":"Used when going out"},
+    {"word":"Clock","description":"Shows the time","imposterHint":"Often hangs on walls"},
+    {"word":"Refrigerator","description":"Keeps food cold","imposterHint":"Found in kitchens"},
+    {"word":"Scissors","description":"Tool for cutting things","imposterHint":"Can be sharp"},
+    {"word":"Backpack","description":"Bag carried on your back","imposterHint":"Used for school or travel"},
+    {"word":"Fan","description":"Device that moves air","imposterHint":"Useful on hot days"},
+    {"word":"Soap","description":"Used for washing","imposterHint":"Often smells nice"},
+    {"word":"Towel","description":"Cloth used for drying","imposterHint":"Found in bathrooms"},
+    {"word":"Notebook","description":"Pages for writing notes","imposterHint":"Used by students"},
+    {"word":"Bottle","description":"Container for liquids","imposterHint":"Often carried outside"},
+  ],
+  filipino: [
+    {"word":"Adobo","description":"Filipino meat dish","imposterHint":"Often eaten with rice"},
+    {"word":"Jeepney","description":"Colorful public transport vehicle","imposterHint":"Seen on the road"},
+    {"word":"Halo-halo","description":"Cold Filipino sweet dessert","imposterHint":"Popular on hot days"},
+    {"word":"Sinigang","description":"Filipino sour soup","imposterHint":"A family meal"},
+    {"word":"Taho","description":"Soft tofu sweet snack","imposterHint":"Sold in the morning"},
+    {"word":"Lumpia","description":"Filipino spring rolls","imposterHint":"Common at parties"},
+    {"word":"Karaoke","description":"Singing with recorded music","imposterHint":"Fun with friends"},
+    {"word":"Pandesal","description":"Popular Filipino bread","imposterHint":"Often eaten at breakfast"},
+    {"word":"Tricycle","description":"Three-wheeled public vehicle","imposterHint":"Used for short trips"},
+    {"word":"Balut","description":"Cooked developing duck egg","imposterHint":"Popular street food"},
+    {"word":"Sari-sari Store","description":"Small neighborhood shop","imposterHint":"Sells everyday things"},
+    {"word":"Banana Cue","description":"Fried sweet banana snack","imposterHint":"Sold on the street"},
+    {"word":"Lechon","description":"Roasted whole pig","imposterHint":"Served at celebrations"},
+    {"word":"Parol","description":"Star-shaped Christmas decoration","imposterHint":"Seen during holidays"},
+    {"word":"Sisig","description":"Filipino chopped meat dish","imposterHint":"Often served hot"},
+    {"word":"Buko Juice","description":"Drink from young coconut","imposterHint":"Refreshes you on hot days"},
+  ],
   animals: [
     {"word":"Dog","description":"Common pet that barks","imposterHint":"Lives with people"},
     {"word":"Cat","description":"Common pet that meows","imposterHint":"Often sleeps"},
@@ -536,33 +573,14 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
   },
 ];
 
-const genericCustomFallbacks: WordData[] = [
-  {
-    word: 'Inside Joke',
-      description: 'Joke shared by friends',
-      imposterHint: 'Funny to some people',
-  },
-  {
-    word: 'Playlist',
-      description: 'List of favorite songs',
-      imposterHint: 'Often shared with friends',
-  },
-  {
-    word: 'Favorite Spot',
-      description: 'Place people like visiting',
-      imposterHint: 'A place to relax',
-  },
-  {
-    word: 'Viral Moment',
-      description: 'Popular moment online',
-      imposterHint: 'People talk about it',
-  },
-];
 
 function chooseNonDuplicate(pack: WordPack, options: WordData[]) {
   const history = getRoundHistory();
   const available = options.filter((option) => !validateWordData(pack, option, history));
-  const pool = available.length > 0 ? available : options;
+  const pool = available.length > 0 ? available : [...options].sort((a,b) => {
+    const index = (w: WordData) => history.findIndex(h=>normalizeText(h.word)===normalizeText(w.word));
+    return index(b)-index(a);
+  }).slice(0, Math.max(1, Math.floor(options.length/2)));
   const randomIndex = Math.floor(Math.random() * pool.length);
   const data = pool[randomIndex];
   rememberRound(pack, data);
@@ -586,20 +604,14 @@ function generateCustomFallback(topic: string): WordData {
     fallback.keywords.some((keyword) => normalizedTopic.includes(normalizeText(keyword))),
   );
 
-  return chooseNonDuplicate(pack, matched?.words ?? genericCustomFallbacks);
+  if (matched) return chooseNonDuplicate(pack, matched.words);
+  const known = Object.keys(fallbackWords).find(key => normalizedTopic === key || normalizedTopic.includes(key));
+  if (known) return chooseNonDuplicate(pack, fallbackWords[known]);
+  throw new Error('Custom topic requires an available AI connection.');
 }
 
 export async function generateWordFromPack(pack: WordPack): Promise<WordData> {
-  if (!GEMINI_API_KEY) {
-    return generateFallbackWord(pack);
-  }
-
-  try {
-    return await generateWithGemini(pack);
-  } catch (error) {
-    console.error('Error generating word with Gemini:', error);
-    return generateFallbackWord(pack);
-  }
+  return generateFallbackWord(pack);
 }
 
 export async function generateCustomWordPack(topic: string): Promise<WordData> {
