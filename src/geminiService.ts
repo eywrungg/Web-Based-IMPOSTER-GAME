@@ -1,7 +1,5 @@
 import type { WordPack } from './types';
 
-const GEMINI_API_KEY = import.meta.env?.VITE_GEMINI_API_KEY || '';
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 const HISTORY_STORAGE_KEY = 'imposter-round-history-v1';
 const HISTORY_LIMIT = 80;
 
@@ -132,122 +130,14 @@ function validateWordData(pack: WordPack, data: WordData, history = getRoundHist
   return null;
 }
 
-function parseWordData(text: string): WordData {
-  const cleanedText = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-  return JSON.parse(cleanedText) as WordData;
-}
-
-async function requestWord(prompt: string, temperature = 0.65): Promise<WordData> {
-  const response = await fetch(GEMINI_API_URL, {
-    method: 'POST',
-    signal: AbortSignal.timeout(12000),
-    headers: {
-      'Content-Type': 'application/json',
-      'X-goog-api-key': GEMINI_API_KEY,
-    },
-    body: JSON.stringify({
-      contents: [{
-        parts: [{ text: prompt }],
-      }],
-      generationConfig: {
-        temperature,
-        topK: 64,
-        topP: 0.95,
-        maxOutputTokens: 1024,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(await response.text());
-  }
-
-  const data = await response.json();
-  const parts=data.candidates?.[0]?.content?.parts;
-  const text=Array.isArray(parts)?parts.filter((part:{thought?:boolean;text?:string})=>!part.thought&&typeof part.text==='string').map((part:{text:string})=>part.text).join(''):'';
-
-  if (!text) {
-    throw new Error('No response from AI');
-  }
-
-  return parseWordData(text);
-}
-
-function historyPromptBlock(pack: WordPack) {
-  const recent = getRoundHistory()
-    .filter((item) => item.packId === pack.id || normalizeText(item.topic) === normalizeText(pack.name))
-    .slice(0, 16);
-
-  if (recent.length === 0) {
-    return 'No previous JSON history for this topic yet.';
-  }
-
-  return JSON.stringify(
-    recent.map((item) => ({
-      topic: item.topic,
-      word: item.word,
-      imposterHint: item.imposterHint,
-    })),
-    null,
-    2,
-  );
-}
-
-function buildPrompt(pack: WordPack, issue?: ValidationIssue) {
-  return `You create content for a pass-and-play social deduction word game.
-
-Players:
-- Crewmates see the same exact secret word.
-- Imposters see only a hint.
-- Everyone gives short clues, debates, votes, then reveals.
-
-Topic/category: "${pack.name}"
-Topic description: "${pack.description}"
-
-Recent JSON history to avoid:
-${historyPromptBlock(pack)}
-
-Hard rules:
-- Return exactly one JSON object. No markdown.
-- The secret word must be one specific item, title, person, place, object, song, food, brand, activity, or named example INSIDE the topic.
-- Choose EASY difficulty only: a widely recognized everyday word, popular name, or familiar title. Most teenagers and casual players in the Philippines should recognize it immediately.
-- Prefer 1–2 simple words; use up to 4 only for a famous name/title. Avoid rare species, jargon, technical terms, obscure celebrities, old niche references and abstract concepts.
-- Use simple English (or familiar Filipino names when relevant to the topic). No academic vocabulary.
-- The hint must be 1–7 plain words, concrete but broad enough for multiple answers. Examples: Pizza → "Often shared with friends"; Dog → "A common pet"; Basketball → "Played with a team".
-- Never include the secret word in its hint, and never use a riddle or a philosophical sentence.
-- The secret word must NOT be the topic/category itself.
-- If the topic is an acronym or broad label, do not use that acronym as the word. Example: for "OPM", valid words are "Eraserheads", "Kathang Isip", "Harana", or "Ben&Ben"; invalid word is "OPM".
-- Do not repeat any word or imposterHint in the recent JSON history.
-- The hint must not contain the secret word or obvious word fragments.
-- The hint should help an imposter sound plausible, but still be vague enough to fit several answers in the same topic.
-
-${issue ? `The previous candidate failed validation because of: ${issue}. Generate a different answer.` : ''}
-
-JSON shape:
-{
-  "word": "specific answer inside the topic, never the topic itself",
-  "description": "simple 3–8 word factual description",
-  "imposterHint": "simple concrete hint of 1–7 words"
-}`;
-}
-
-async function generateWithGemini(pack: WordPack) {
-  let issue: ValidationIssue | undefined;
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const data = await requestWord(buildPrompt(pack, issue), 0.65 - attempt * 0.12);
-    const nextIssue = validateWordData(pack, data);
-
-    if (!nextIssue) {
-      rememberRound(pack, data);
-      return data;
-    }
-
-    issue = nextIssue;
-  }
-
-  throw new Error(`AI generated invalid content: ${issue ?? 'unknown'}`);
+async function requestAIWord(pack: WordPack): Promise<WordData> {
+  const recent=getRoundHistory().filter(item=>normalizeText(item.topic)===normalizeText(pack.name)).slice(0,20).map(item=>item.word);
+  const response=await fetch('/api/generate-word',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:pack.name,recent}),signal:AbortSignal.timeout(13000)});
+  if(!response.ok) throw new Error('AI_UNAVAILABLE');
+  const data: WordData=await response.json();
+  if(validateWordData(pack,data))throw new Error('INVALID_AI_WORD');
+  rememberRound(pack,data);
+  return data;
 }
 
 const fallbackWords: Record<string, WordData[]> = {
@@ -450,6 +340,23 @@ const fallbackWords: Record<string, WordData[]> = {
 };
 
 const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
+  { keywords:["classroom","class room","school supplies","classroom objects","classroom items","classroom things","school objects","school items","things in school","silid aralan"], words:[{"word":"Whiteboard","description":"A board for writing lessons","imposterHint":"Used during lessons"},{"word":"Pencil","description":"A tool for writing","imposterHint":"Found in a school bag"},{"word":"Desk","description":"A table for schoolwork","imposterHint":"Used by students"},{"word":"Eraser","description":"Removes pencil marks","imposterHint":"Helps fix mistakes"},{"word":"Ruler","description":"Measures straight lines","imposterHint":"Used for schoolwork"},{"word":"Notebook","description":"Pages for writing notes","imposterHint":"Often carried to school"},{"word":"Marker","description":"A pen with colored ink","imposterHint":"Used for writing on surfaces"},{"word":"Projector","description":"Displays images on a wall","imposterHint":"Used during presentations"},{"word":"Calculator","description":"A device for doing math","imposterHint":"Useful in some subjects"},{"word":"Textbook","description":"Book used for learning","imposterHint":"Contains lessons"},{"word":"Chalk","description":"A stick used for writing","imposterHint":"Used by teachers"},{"word":"School Bag","description":"Bag for carrying books","imposterHint":"Taken to school daily"},{"word":"Chair","description":"Seat for one person","imposterHint":"Found in most rooms"},{"word":"Pencil Case","description":"Small bag for writing tools","imposterHint":"Stores small objects"},{"word":"Scissors","description":"Tool used to cut paper","imposterHint":"Used in school projects"},{"word":"Glue","description":"Used to stick things together","imposterHint":"Useful for crafts"},{"word":"Bulletin Board","description":"Displays notices and schoolwork","imposterHint":"Often on a wall"},{"word":"Clock","description":"Shows the time","imposterHint":"Helps with schedules"},{"word":"Paper","description":"Thin sheet for writing","imposterHint":"Used in many activities"},{"word":"Highlighter","description":"Pen for marking important text","imposterHint":"Useful for studying"}] },
+  { keywords:["beach","seaside","dagat","beach items"], words:[{"word":"Sandcastle","description":"A shape built from sand","imposterHint":"Made outdoors"},{"word":"Surfboard","description":"Board for riding waves","imposterHint":"Used in water"},{"word":"Seashell","description":"Hard covering from sea animals","imposterHint":"Often found on the shore"},{"word":"Sunscreen","description":"Protects skin from sunlight","imposterHint":"Useful on sunny days"},{"word":"Beach Ball","description":"Inflatable ball for games","imposterHint":"Fun with friends"},{"word":"Towel","description":"Cloth for drying off","imposterHint":"Often brought on trips"},{"word":"Flip Flops","description":"Open shoes for warm weather","imposterHint":"Worn outdoors"},{"word":"Umbrella","description":"Provides shade or rain cover","imposterHint":"Useful on hot days"}] },
+  { keywords:["kitchen","cooking utensils","kitchen items","kitchen utensils","kusina"], words:[{"word":"Frying Pan","description":"Flat pan for cooking food","imposterHint":"Often used with heat"},{"word":"Spoon","description":"Tool for scooping food","imposterHint":"Used at meals"},{"word":"Knife","description":"Tool for cutting food","imposterHint":"Often has a handle"},{"word":"Cutting Board","description":"Flat surface for food preparation","imposterHint":"Used before cooking"},{"word":"Rice Cooker","description":"Machine for cooking rice","imposterHint":"Common in Filipino homes"},{"word":"Plate","description":"Flat dish for serving food","imposterHint":"Used at mealtime"},{"word":"Kettle","description":"Container for heating water","imposterHint":"Can get hot"},{"word":"Blender","description":"Machine for mixing ingredients","imposterHint":"Uses electricity"}] },
+  { keywords:["bathroom","toilet items","comfort room","banyo"], words:[{"word":"Toothbrush","description":"Tool for cleaning teeth","imposterHint":"Used in the morning"},{"word":"Soap","description":"Used for washing","imposterHint":"Often smells nice"},{"word":"Towel","description":"Cloth for drying your body","imposterHint":"Used after washing"},{"word":"Mirror","description":"Shows your reflection","imposterHint":"Often mounted on a wall"},{"word":"Shampoo","description":"Liquid for washing hair","imposterHint":"Comes in a bottle"},{"word":"Toilet Paper","description":"Soft paper for cleaning","imposterHint":"Sold in rolls"}] },
+  { keywords:["bedroom","bedroom items","sleeping room","kwarto"], words:[{"word":"Pillow","description":"Soft support for your head","imposterHint":"Used at night"},{"word":"Blanket","description":"Cloth that keeps you warm","imposterHint":"Used when resting"},{"word":"Bed","description":"Furniture for sleeping","imposterHint":"Found in a room"},{"word":"Alarm Clock","description":"Clock that makes a sound","imposterHint":"Helps with morning routines"},{"word":"Closet","description":"Space for storing clothes","imposterHint":"Often has doors"},{"word":"Lamp","description":"Device that gives light","imposterHint":"Useful at night"}] },
+  { keywords:["transportation","vehicles","vehicle","transport","sasakyan"], words:[{"word":"Bus","description":"Large vehicle carrying passengers","imposterHint":"Often follows a route"},{"word":"Bicycle","description":"Two wheels moved by pedals","imposterHint":"Used outdoors"},{"word":"Motorcycle","description":"Motor vehicle with two wheels","imposterHint":"Requires balance"},{"word":"Train","description":"Vehicle that travels on tracks","imposterHint":"Carries many people"},{"word":"Jeepney","description":"Filipino public transport vehicle","imposterHint":"Common on city roads"},{"word":"Airplane","description":"Vehicle that flies","imposterHint":"Used for long trips"},{"word":"Boat","description":"Vehicle that travels on water","imposterHint":"Used near water"},{"word":"Tricycle","description":"Three wheeled vehicle","imposterHint":"Used for short trips"}] },
+  { keywords:["fruit","fruits","prutas"], words:[{"word":"Mango","description":"Sweet yellow tropical fruit","imposterHint":"Often eaten ripe"},{"word":"Banana","description":"Long fruit with a peel","imposterHint":"Easy to carry"},{"word":"Apple","description":"Round fruit with crisp flesh","imposterHint":"Often eaten as a snack"},{"word":"Pineapple","description":"Tropical fruit with rough skin","imposterHint":"Used in drinks"},{"word":"Watermelon","description":"Large juicy fruit","imposterHint":"Popular on hot days"},{"word":"Grapes","description":"Small fruits growing in bunches","imposterHint":"Often eaten fresh"},{"word":"Orange","description":"Round citrus fruit","imposterHint":"Often made into juice"},{"word":"Papaya","description":"Soft tropical fruit with seeds","imposterHint":"Can be eaten ripe"}] },
+  { keywords:["vegetables","vegetable","gulay"], words:[{"word":"Carrot","description":"Orange root vegetable","imposterHint":"Often used in soup"},{"word":"Potato","description":"Vegetable grown underground","imposterHint":"Can be fried"},{"word":"Cabbage","description":"Leafy round vegetable","imposterHint":"Often cooked with meat"},{"word":"Eggplant","description":"Purple vegetable with soft flesh","imposterHint":"Often grilled"},{"word":"Tomato","description":"Juicy red produce","imposterHint":"Used in sauces"},{"word":"Onion","description":"Layered bulb used in cooking","imposterHint":"Can make eyes water"}] },
+  { keywords:["jobs","professions","occupation","occupations","careers"], words:[{"word":"Teacher","description":"Person who helps students learn","imposterHint":"Works with people"},{"word":"Doctor","description":"Person who treats patients","imposterHint":"Helps others"},{"word":"Chef","description":"Person who prepares meals","imposterHint":"Works with ingredients"},{"word":"Driver","description":"Person who operates a vehicle","imposterHint":"Spends time traveling"},{"word":"Firefighter","description":"Person who puts out fires","imposterHint":"Responds to emergencies"},{"word":"Engineer","description":"Person who designs solutions","imposterHint":"Uses technical skills"},{"word":"Nurse","description":"Person who cares for patients","imposterHint":"Works in healthcare"},{"word":"Farmer","description":"Person who grows crops","imposterHint":"Often works outdoors"}] },
+  { keywords:["clothes","clothing","fashion","outfits","damit"], words:[{"word":"T Shirt","description":"Casual top with short sleeves","imposterHint":"Worn in warm weather"},{"word":"Jeans","description":"Pants made from denim","imposterHint":"Common everyday wear"},{"word":"Jacket","description":"Outer clothing with sleeves","imposterHint":"Useful in cool weather"},{"word":"Cap","description":"Headwear with a brim","imposterHint":"Often worn outdoors"},{"word":"Socks","description":"Clothing worn on feet","imposterHint":"Usually comes in pairs"},{"word":"Slippers","description":"Comfortable footwear","imposterHint":"Often worn at home"}] },
+  { keywords:["restaurant","fast food restaurant","cafe","coffee shop","dining"], words:[{"word":"Menu","description":"List of food and drinks","imposterHint":"Helps people choose"},{"word":"Waiter","description":"Person who serves customers","imposterHint":"Works with guests"},{"word":"Table","description":"Furniture for eating together","imposterHint":"Often has seats nearby"},{"word":"Cashier","description":"Person who handles payments","imposterHint":"Works near a counter"},{"word":"Tray","description":"Flat object for carrying items","imposterHint":"Used when serving"},{"word":"Receipt","description":"Paper showing a payment","imposterHint":"Given after a purchase"}] },
+  { keywords:["hospital","clinic","medical","medical equipment"], words:[{"word":"Stethoscope","description":"Tool for listening to heartbeat","imposterHint":"Used by health workers"},{"word":"Thermometer","description":"Measures body temperature","imposterHint":"Used when checking health"},{"word":"Bandage","description":"Material for covering wounds","imposterHint":"Helps protect an injury"},{"word":"Wheelchair","description":"Wheeled seat for moving people","imposterHint":"Used for mobility"},{"word":"Syringe","description":"Tool for giving medicine","imposterHint":"Used in healthcare"},{"word":"Medicine","description":"Substance used to treat illness","imposterHint":"Can come in many forms"}] },
+  { keywords:["supermarket","grocery","grocery store","shopping mall","mall"], words:[{"word":"Shopping Cart","description":"Wheeled basket for shopping","imposterHint":"Used to carry items"},{"word":"Cashier","description":"Person who handles payments","imposterHint":"Works near the exit"},{"word":"Barcode","description":"Pattern read by a scanner","imposterHint":"Found on products"},{"word":"Shelf","description":"Surface for displaying goods","imposterHint":"Holds many items"},{"word":"Shopping Bag","description":"Bag for purchased goods","imposterHint":"Used after payment"},{"word":"Price Tag","description":"Label showing an item cost","imposterHint":"Helps compare choices"}] },
+  { keywords:["weather","panahon"], words:[{"word":"Rain","description":"Water falling from clouds","imposterHint":"Often changes outdoor plans"},{"word":"Sunshine","description":"Light from the sun","imposterHint":"Common on clear days"},{"word":"Wind","description":"Air moving around","imposterHint":"Can move things"},{"word":"Cloud","description":"Visible mass of water droplets","imposterHint":"Seen in the sky"},{"word":"Thunder","description":"Loud sound during storms","imposterHint":"Often heard outdoors"},{"word":"Rainbow","description":"Colorful arc in the sky","imposterHint":"Appears in certain conditions"}] },
+  { keywords:["colors","colours","color","colour"], words:[{"word":"Red","description":"Color of many ripe fruits","imposterHint":"Often used in signs"},{"word":"Blue","description":"Color often seen in the sky","imposterHint":"Common in nature"},{"word":"Green","description":"Color of many leaves","imposterHint":"Often found outdoors"},{"word":"Yellow","description":"Color of many sunflowers","imposterHint":"A bright color"},{"word":"Purple","description":"Color between red and blue","imposterHint":"Seen in some flowers"},{"word":"Pink","description":"Light reddish color","imposterHint":"Popular for decorations"}] },
+  { keywords:["music","musical instruments","instruments","instrument"], words:[{"word":"Guitar","description":"String instrument played by hand","imposterHint":"Used in many songs"},{"word":"Piano","description":"Instrument with black and white keys","imposterHint":"Used for melodies"},{"word":"Drum","description":"Instrument played by hitting","imposterHint":"Keeps a beat"},{"word":"Violin","description":"Small string instrument with bow","imposterHint":"Often used in performances"},{"word":"Flute","description":"Instrument played by blowing","imposterHint":"Makes musical notes"},{"word":"Microphone","description":"Device that captures sound","imposterHint":"Used during performances"}] },
+  { keywords:["birthday","birthday party","party","celebration"], words:[{"word":"Cake","description":"Sweet dessert often shared","imposterHint":"Common at celebrations"},{"word":"Balloon","description":"Inflatable decoration","imposterHint":"Often colorful"},{"word":"Gift","description":"Something given to another person","imposterHint":"Usually a surprise"},{"word":"Candle","description":"Wax object that gives light","imposterHint":"Used in special moments"},{"word":"Invitation","description":"Message asking someone to attend","imposterHint":"Sent before an event"},{"word":"Confetti","description":"Small pieces used for decoration","imposterHint":"Thrown during celebrations"}] },
   {
     keywords: ['opm', 'opmas', 'original pilipino music', 'filipino music'],
     words: [
@@ -581,7 +488,9 @@ const customFallbacks: Array<{ keywords: string[]; words: WordData[] }> = [
 function chooseNonDuplicate(pack: WordPack, options: WordData[]) {
   const history = getRoundHistory();
   const available = options.filter((option) => !validateWordData(pack, option, history));
-  const pool = available.length > 0 ? available : [...options].sort((a,b) => {
+  const valid=options.filter(option=>!validateWordData(pack,option,[]));
+  if(!valid.length)throw new Error('No matching playable words');
+  const pool = available.length > 0 ? available : [...valid].sort((a,b) => {
     const index = (w: WordData) => history.findIndex(h=>normalizeText(h.word)===normalizeText(w.word));
     return index(b)-index(a);
   }).slice(0, Math.max(1, Math.floor(options.length/2)));
@@ -605,11 +514,11 @@ function generateCustomFallback(topic: string): WordData {
   };
   const normalizedTopic = normalizeText(topic);
   const matched = customFallbacks.find((fallback) =>
-    fallback.keywords.some((keyword) => normalizedTopic.includes(normalizeText(keyword))),
+    fallback.keywords.some(keyword => (' '+normalizedTopic+' ').includes(' '+normalizeText(keyword)+' ')),
   );
 
   if (matched) return chooseNonDuplicate(pack, matched.words);
-  const known = Object.keys(fallbackWords).find(key => normalizedTopic === key || normalizedTopic.includes(key));
+  const known = Object.keys(fallbackWords).find(key => normalizedTopic === key);
   if (known) return chooseNonDuplicate(pack, fallbackWords[known]);
   throw new Error('Custom topic requires an available AI connection.');
 }
@@ -626,14 +535,8 @@ export async function generateCustomWordPack(topic: string): Promise<WordData> {
     icon: 'spark',
   };
 
-  if (!GEMINI_API_KEY) {
-    return generateCustomFallback(topic);
-  }
-
-  try {
-    return await generateWithGemini(customPack);
-  } catch (error) {
-    console.warn('Custom word generation unavailable:', error instanceof Error?error.name:'Unknown error');
-    return generateCustomFallback(topic);
-  }
+  // Known topics stay fast and free, even without a network connection.
+  try { return generateCustomFallback(topic); } catch { /* try the server-side AI for unfamiliar topics */ }
+  if (typeof window !== 'undefined') return requestAIWord(customPack);
+  throw new Error('Custom topic requires an available AI connection.');
 }
