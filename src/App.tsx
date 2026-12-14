@@ -85,7 +85,7 @@ function App() {
       setCurrentScreen('role-assignment');
     } catch (error) {
       console.error('Error generating word:', error);
-      setGenerationError('This topic needs online AI. Try a common topic like Classroom, Beach, or Kitchen, or use your own secret word.');
+      setGenerationError('Couldn't find a suitable word right now. Retry your topic or make it more specific.');
     } finally {
       setLoading(false);
     }
@@ -179,7 +179,7 @@ function App() {
             <div className="mx-auto mb-6 h-16 w-16 animate-spin rounded-full border-4 border-amber-300 border-t-transparent" />
             <h2 className="font-display text-4xl text-white">Building the secret</h2>
             <p className="mt-3 text-sm leading-6 text-slate-300">
-              Choosing a familiar secret word and a short hint.
+              Finding a familiar word and a short hint for your topic.
             </p>
           </Panel>
         </div>
