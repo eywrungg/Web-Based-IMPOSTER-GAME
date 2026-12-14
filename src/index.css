@@ -450,3 +450,10 @@ body { background:var(--case-bg); min-width:280px; }
  .reveal-swipe .mt-6 { margin-top:12px; }
 }
 @media(prefers-reduced-motion:reduce){.switch-v2 span,.timer-track>div{transition:none;}}
+
+.local-ai-option { display:flex; align-items:flex-start; gap:12px; padding-top:16px; margin-top:16px; border-top:1px solid var(--case-line); cursor:pointer; }
+.local-ai-option input { flex:0 0 20px; width:20px; height:20px; accent-color:var(--case-gold); margin:3px 0 0; }
+.local-ai-option span { min-width:0; display:grid; gap:5px; }
+.local-ai-option strong { font-size:15px; color:var(--text); }
+.local-ai-option small { font-size:13px; color:var(--muted); line-height:1.5; }
+.local-ai-progress { width:100%; accent-color:var(--case-gold); }
