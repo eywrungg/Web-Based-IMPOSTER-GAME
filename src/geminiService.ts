@@ -48,7 +48,10 @@ export function getRoundHistory(): RoundHistoryItem[] {
     return [];
   }
 
-  return safeJsonParse<RoundHistoryItem[]>(window.localStorage.getItem(HISTORY_STORAGE_KEY), []);
+  try {
+    const data=safeJsonParse<RoundHistoryItem[]>(window.localStorage.getItem(HISTORY_STORAGE_KEY), []);
+    return Array.isArray(data)?data.filter(item=>item&&typeof item.word==='string'&&typeof item.imposterHint==='string'&&typeof item.topic==='string'):[];
+  } catch { return []; }
 }
 
 export function clearRoundHistory() {
@@ -56,7 +59,7 @@ export function clearRoundHistory() {
     return;
   }
 
-  window.localStorage.removeItem(HISTORY_STORAGE_KEY);
+  try { window.localStorage.removeItem(HISTORY_STORAGE_KEY); } catch { /* unavailable storage */ }
 }
 
 function saveRoundHistory(history: RoundHistoryItem[]) {
@@ -64,7 +67,7 @@ function saveRoundHistory(history: RoundHistoryItem[]) {
     return;
   }
 
-  window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)));
+  try { window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT))); } catch { /* storage must not block play */ }
 }
 
 function rememberRound(pack: WordPack, data: WordData) {
@@ -161,7 +164,8 @@ async function requestWord(prompt: string, temperature = 0.65): Promise<WordData
   }
 
   const data = await response.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  const parts=data.candidates?.[0]?.content?.parts;
+  const text=Array.isArray(parts)?parts.filter((part:{thought?:boolean;text?:string})=>!part.thought&&typeof part.text==='string').map((part:{text:string})=>part.text).join(''):'';
 
   if (!text) {
     throw new Error('No response from AI');
@@ -629,7 +633,7 @@ export async function generateCustomWordPack(topic: string): Promise<WordData> {
   try {
     return await generateWithGemini(customPack);
   } catch (error) {
-    console.error('Error generating custom word:', error);
+    console.warn('Custom word generation unavailable:', error instanceof Error?error.name:'Unknown error');
     return generateCustomFallback(topic);
   }
 }
