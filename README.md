@@ -72,3 +72,8 @@ React 19, TypeScript, Vite 7 and Tailwind CSS 4 power the browser interface.
 Configure the players, select a word pack, pass the device for private role reveals, discuss clues, then vote. The application tracks recent words and hints locally to reduce repetition.
 
 For public deployments, prefer routing Gemini requests through a server-side proxy rather than distributing an API key in the browser. A Vite environment variable is not a private secret. The configured Gemini model may need updating as models are retired.
+
+
+### Free custom topic generation
+
+Common topics use a curated offline library. Unlisted topics use the `/api/generate-word` server endpoint, with an optional server-only `GROQ_API_KEY` and a keyless semantic search fallback. Word association data is provided by the [Datamuse API](https://www.datamuse.com/api/) and titles by [Wikipedia](https://en.wikipedia.org/) (MediaWiki Action API). No paid AI provider is required. Datamuse has announced that an API key will be required starting February 1, 2027; Wikipedia search remains available independently, subject to its usage policies. Arbitrary or misspelled topics may have no reliable matches.
