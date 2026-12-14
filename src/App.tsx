@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import LandingPage from './LandingPage';
 import ModeSelection from './ModeSelection';
 import GameConfigComponent from './GameConfig';
@@ -34,6 +34,9 @@ function App() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [wordData, setWordData] = useState<{ word: string; description: string; hint: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [lastPack, setLastPack] = useState<WordPack | null>(null);
+  const [generationError, setGenerationError] = useState('');
+  useEffect(() => { window.scrollTo(0, 0); }, [currentScreen]);
 
   const handleEnterGame = () => {
     setCurrentScreen('mode-selection');
@@ -41,6 +44,7 @@ function App() {
 
   const handleSelectMode = (mode: GameMode) => {
     setGameMode(mode);
+    setGameConfig(null);
     setCurrentScreen('game-config');
   };
 
@@ -55,13 +59,15 @@ function App() {
   };
 
   const handlePackSelect = async (pack: WordPack) => {
+    if (loading) return;
     setLoading(true);
-
+    setGenerationError('');
     try {
       const data = pack.id.startsWith('custom-')
         ? await generateCustomWordPack(pack.name)
         : await generateWordFromPack(pack);
 
+      setLastPack(pack);
       setWordData({
         word: data.word,
         description: data.description,
@@ -71,7 +77,7 @@ function App() {
       setCurrentScreen('role-assignment');
     } catch (error) {
       console.error('Error generating word:', error);
-      window.alert('Failed to generate a word. Please try another pack.');
+      setGenerationError('Could not generate a word for this topic. Try a different topic or a built-in category.');
     } finally {
       setLoading(false);
     }
@@ -82,9 +88,7 @@ function App() {
     setCurrentScreen('game-timer');
   };
 
-  const handleTimerEnd = () => {
-    setCurrentScreen('voting');
-  };
+  const handleTimerEnd = useCallback(() => { setCurrentScreen('voting'); }, []);
 
   const handleVotingComplete = (votedOutPlayer: Player | null) => {
     if (!votedOutPlayer) {
@@ -117,7 +121,9 @@ function App() {
     setPlayerNames([]);
     setWordData(null);
     setGameConfig(null);
-    setCurrentScreen('mode-selection');
+    setLastPack(null);
+    setGenerationError('');
+    setCurrentScreen('landing');
   };
 
   const aliveImposters = players.filter((player) => player.role === 'imposter' && player.isAlive);
@@ -135,10 +141,12 @@ function App() {
     <>
       {currentScreen === 'landing' ? <LandingPage onEnter={handleEnterGame} /> : null}
 
-      {currentScreen === 'mode-selection' ? <ModeSelection onSelectMode={handleSelectMode} /> : null}
+      {currentScreen === 'mode-selection' ? <ModeSelection onSelectMode={handleSelectMode} onBack={()=>setCurrentScreen('landing')} /> : null}
 
       {currentScreen === 'game-config' && gameMode ? (
         <GameConfigComponent
+          initialConfig={gameConfig}
+          mode={gameMode}
           onContinue={handleConfigContinue}
           onBack={() => setCurrentScreen('mode-selection')}
         />
@@ -147,6 +155,7 @@ function App() {
       {currentScreen === 'player-entry' && gameConfig ? (
         <PlayerEntry
           config={gameConfig}
+          initialNames={playerNames}
           onContinue={handlePlayersContinue}
           onBack={() => setCurrentScreen('game-config')}
         />
@@ -158,6 +167,8 @@ function App() {
           onBack={() => setCurrentScreen('player-entry')}
         />
       ) : null}
+
+      {generationError && !loading ? <div role="alert" className="game-error-toast"><span>{generationError}</span><Button tone="secondary" onClick={()=>setGenerationError('')}>Dismiss</Button></div> : null}
 
       {loading ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-4 text-white backdrop-blur-xl">
@@ -178,6 +189,9 @@ function App() {
           word={wordData.word}
           wordDescription={wordData.description}
           imposterHint={wordData.hint}
+          showHint={gameConfig.showHint!==false}
+          showDescription={gameConfig.showDescription!==false}
+          onExit={()=>{if(window.confirm('End this round and return to categories?')){setWordData(null);setCurrentScreen('word-pack');}}}
           onComplete={handleRoleAssignmentComplete}
         />
       ) : null}
@@ -187,6 +201,7 @@ function App() {
           players={players}
           discussionTime={gameConfig.discussionTime}
           onTimerEnd={handleTimerEnd}
+          onExit={()=>{if(window.confirm('End this round?'))handleEndGame();}}
         />
       ) : null}
 
@@ -195,6 +210,7 @@ function App() {
           players={players}
           onVotingComplete={handleVotingComplete}
           onEndGame={handleEndGame}
+          onBack={()=>{if(window.confirm('Discard these votes and return to discussion?'))setCurrentScreen('game-timer');}}
         />
       ) : null}
 
@@ -236,9 +252,11 @@ function App() {
                 />
               </div>
 
-              <Button onClick={resetGame} icon="refresh" className="mt-6 w-full py-4 text-base">
-                Play again
-              </Button>
+              <div className="mt-6 grid gap-3">
+                <Button disabled={!lastPack || loading} onClick={()=>{if(lastPack)void handlePackSelect(lastPack);}}>Play again · same group</Button>
+                <Button tone="secondary" onClick={()=>setCurrentScreen('word-pack')}>Change category</Button>
+                <Button tone="ghost" onClick={resetGame}>Home</Button>
+              </div>
             </Panel>
 
             <Panel className="p-4 sm:p-6">
